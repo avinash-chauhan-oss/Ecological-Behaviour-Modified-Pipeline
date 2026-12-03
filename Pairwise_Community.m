@@ -522,9 +522,12 @@ function commModel = apply_member_supplements(commModel, MS1, MS2)
 end
 
 function [m1, m2] = strip_noncore_fields(m1, m2)
-    % [FIX 2026-11-29] keep coupling-constraint fields (C, d, dsense, ctrs) so AGORA
-    % coupling constraints added later are not silently deleted
-    coreFields = {'rxns','mets','S','lb','ub','c','b','csense','description','C','d','dsense','ctrs'};
+    % [FIX 2026-12-03] coupling constraints are OFF by design, so the coupling fields
+    % (C, d, dsense, ctrs, ...) are removed from both members before joining.
+    % Some models carry them, and mergeTwoModels/createMultipleSpeciesModel then
+    % returned a community with C but no d ("Reference to non-existent field 'd'").
+    % Coupling, if wanted later, is added after joining (coupleRxnList2Rxn).
+    coreFields = {'rxns','mets','S','lb','ub','c','b','csense','description'};
     allF = union(fieldnames(m1), fieldnames(m2));
     for k = 1:numel(allF)
         if ~ismember(allF{k}, coreFields)

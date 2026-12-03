@@ -38,6 +38,10 @@ small test (a few models and pairs) before the full rerun.
   written as `MRM_STATUS_<s1>|<s2>`).
 - `ME.identifier` in error logs; `assert_csense` reports a missing csense correctly.
 - Coupling constraints stay off (documented limitation).
+- Coupling fields (`C`, `d`, `dsense`, `ctrs`) are removed from both members before joining.
+  Some models (Bacteroides fragilis, the two Bifidobacteria, E. coli, Haemophilus,
+  Prevotella ruminicola) carry them, and the joined model had `C` but no `d`, so every pair
+  of these models failed with "Reference to non-existent field 'd'".
 
 ### Classification and plots
 - `pairInteractionType.m`: class 8 **Ambiguous** (class differs at the extreme FVA splits,
@@ -49,9 +53,11 @@ small test (a few models and pairs) before the full rerun.
 
 ### Other
 - `Analysis_MRM_Repertoire.m` uses the explicit list in the new `pipelineModelNames.m`.
-- `Validate_PreRun.m` fails a pair when the monoculture growth is NaN.
+- `Validate_PreRun.m` fails a pair when the monoculture growth is NaN. Check 7 skips a summary
+  CSV from the older pipeline instead of erroring. It lists the models with coupling fields,
+  drops those fields before joining (as Pairwise does), and always tests one pair of them.
 - README: MATLAB rescue, biomass secretion open, coupling off, fluxVariability override,
-  new classes, LooplessFallback columns. The Gurobi version is still a placeholder.
+  new classes, LooplessFallback columns. Gurobi pinned to 13.0.2.
 
 ---
 

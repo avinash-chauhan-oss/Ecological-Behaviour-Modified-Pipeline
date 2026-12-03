@@ -104,8 +104,18 @@ fprintf('Diet mapping written to Validate_DietMapping.csv (median rate %.1f%%)\n
 %% Checks 3-6 on pairs
 fprintf('\n== Checks 3-6: merged communities ==\n');
 Pairs = nchoosek(1:nModels, 2);
+% Models that carry coupling-constraint fields (C/d/dsense/ctrs); these broke joining before
+hasCpl = find(cellfun(@(m) any(isfield(m, {'C', 'd', 'dsense', 'ctrs'})), models));
+fprintf('Models with coupling fields (removed before joining): %d', numel(hasCpl));
+if ~isempty(hasCpl), fprintf(' -> %s', strjoin(strrep(model_names(hasCpl), '.mat', ''), ', ')); end
+fprintf('\n');
 if isfinite(N_PAIRS_TO_TEST) && N_PAIRS_TO_TEST < size(Pairs, 1)
-    Pairs = Pairs(randperm(size(Pairs, 1), N_PAIRS_TO_TEST), :);
+    pick = randperm(size(Pairs, 1), N_PAIRS_TO_TEST);
+    if numel(hasCpl) >= 2   % always test one pair where both members carry coupling fields
+        cplPair = find(ismember(Pairs(:, 1), hasCpl) & ismember(Pairs(:, 2), hasCpl), 1);
+        if ~ismember(cplPair, pick), pick(end) = cplPair; end
+    end
+    Pairs = Pairs(pick, :);
 end
 nP = size(Pairs, 1);
 pairFail = cell(nP, 1);
@@ -246,7 +256,7 @@ function [comm, b1, b2] = join_pair(m1, m2)
         bioEx = ex & (contains(lower(m.rxns), 'biomass') | ~cellfun(@isempty, regexpi(m.rxns, '^EX_bio[0-9]+(\(|\[|_|$)')));
         m.lb(bioEx) = 0;
         bio{k} = m.rxns{find(m.c ~= 0, 1)};
-        keep = {'rxns','mets','S','lb','ub','c','b','csense','description','C','d','dsense','ctrs'};
+        keep = {'rxns','mets','S','lb','ub','c','b','csense','description'};  % coupling fields dropped, as in Pairwise
         f = fieldnames(m);
         m = rmfield(m, f(~ismember(f, keep)));
         ms{k} = m;
