@@ -179,7 +179,17 @@ sumFile  = fullfile(base_dir, 'minReactModels', 'minReactModels_Summary.csv');
 commFile = fullfile(base_dir, 'Community_Results_Wide_52Models.csv');
 if isfile(sumFile)
     S = readtable(sumFile, 'PreserveVariableNames', true);
-    for c = {'Status_cut1', 'Status_ext', 'Status_cut05'}
+    stNeed = {'Status_cut1', 'Status_ext', 'Status_cut05'};
+    if ~any(ismember(stNeed, S.Properties.VariableNames))
+        fprintf(['Summary CSV is from an older pipeline version (no Status_ columns); skipped.\n' ...
+                 '  Minimal_Reactomes will overwrite it: %s\n'], sumFile);
+        stNeed = {};
+    end
+    for c = stNeed
+        if ~ismember(c{1}, S.Properties.VariableNames)
+            failures{end+1} = sprintf('Summary CSV: column %s missing', c{1}); %#ok<SAGROW>
+            continue
+        end
         v = S.(c{1});
         if ~iscell(v) || any(cellfun(@isempty, v))
             failures{end+1} = sprintf('Summary CSV: empty or missing values in %s', c{1}); %#ok<SAGROW>
@@ -226,7 +236,7 @@ function model = load_cobra_model(path)
 end
 
 function [comm, b1, b2] = join_pair(m1, m2)
-    % Same joining steps as Pairwise_Community.m
+    % Same joining steps as Pairwise_Community_fixed.m
     ms = {m1, m2}; bio = cell(2, 1);
     for k = 1:2
         m = ms{k};
@@ -251,7 +261,7 @@ function [comm, b1, b2] = join_pair(m1, m2)
 end
 
 function comm = close_biomass_transfer(comm)
-    % Same rule as Pairwise_Community.m
+    % Same rule as Pairwise_Community_fixed.m
     bioIEX = find(~cellfun(@isempty, regexp(comm.rxns, '^model[12]_IEX_', 'once')) & ...
         contains(lower(comm.rxns), 'biomass'));
     for r = bioIEX(:)'
