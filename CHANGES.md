@@ -39,6 +39,9 @@ small test (a few models and pairs) before the full rerun.
 - Saves `Jall_<arm>` (all viable candidates, sparse logical) and `loopless_fallback`.
 - Minimal supplement MILP: `intTol` 1e-9, guards for an empty result, warning on stat 3,
   nutrients picked by actual extra uptake (`v < plainLb - 1e-9`) instead of `y > 0.5`.
+- Rescue MILP: drug compounds (metabolites of an AGORA2 'Drug metabolism' reaction) cost 100
+  instead of 1, so they are picked only when no set of physiological nutrients works (the
+  first full run picked 7-aminoclonazepam for Phascolarctobacterium).
 
 ### `Pairwise_Community.m`
 - MRM arms are used only with status `PASS` / `Supplemented_PASS` (SuboptimalMRM is left out,

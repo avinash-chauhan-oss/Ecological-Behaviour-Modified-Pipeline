@@ -614,7 +614,7 @@ function [addedRxns, addedLbs, errMsg] = find_minimal_supplement(model, minGrowt
         end
         targetG = min(minGrowth, 0.95 * maxG);
 
-        % Step 2: MILP, minimise the number of exchanges whose uptake exceeds the diet
+        % Step 2: MILP, minimise the (weighted) number of exchanges whose uptake exceeds the diet
         LP = buildOptProblemFromModel(openModel);
         [m, n] = size(LP.A);
         candIdx = find(cand & (openModel.lb < plainLb - 1e-12));
@@ -636,7 +636,12 @@ function [addedRxns, addedLbs, errMsg] = find_minimal_supplement(model, minGrowt
         MILP.lb      = [LP.lb(:); zeros(k, 1)];
         MILP.ub      = [LP.ub(:); ones(k, 1)];
         MILP.lb(bioIdx) = max(MILP.lb(bioIdx), targetG);
-        MILP.c       = [zeros(n, 1); ones(k, 1)];
+        % [2026-12-03] Drug / xenobiotic compounds (metabolites used by an AGORA2
+        % 'Drug metabolism' reaction, e.g. 7-aminoclonazepam) cost 100 instead of 1,
+        % so they are chosen only when no set of physiological nutrients works.
+        w = ones(k, 1);
+        w(is_drug_exchange(openModel, candIdx)) = 100;
+        MILP.c       = [zeros(n, 1); w];
         MILP.osense  = 1;   % minimise
         MILP.vartype = [repmat('C', n, 1); repmat('B', k, 1)];
         MILP.x0      = [];
@@ -666,6 +671,27 @@ function [addedRxns, addedLbs, errMsg] = find_minimal_supplement(model, minGrowt
         errMsg = ['MINIMAL_SUPPLEMENT_ERROR: ' ME.message];
         addedRxns = {};
         addedLbs  = [];
+    end
+end
+
+function tf = is_drug_exchange(model, exIdx)
+% True for exchanges whose metabolite (any compartment) takes part in a reaction of
+% the 'Drug metabolism' subsystem. Models without subSystems: all false.
+    tf = false(numel(exIdx), 1);
+    if ~isfield(model, 'subSystems'), return; end
+    ss = model.subSystems(:);
+    for i = 1:numel(ss)
+        while iscell(ss{i}) && ~isempty(ss{i}), ss{i} = ss{i}{1}; end
+        if ~ischar(ss{i}), ss{i} = ''; end
+    end
+    drugRxn = strcmpi(strtrim(ss), 'Drug metabolism');
+    if ~any(drugRxn), return; end
+    metBase  = regexprep(model.mets, '\[[^\]]*\]$|\([^\)]*\)$', '');
+    drugMets = unique(metBase(any(model.S(:, drugRxn) ~= 0, 2)));
+    drugMets = setdiff(drugMets, {'h', 'h2o', 'nad', 'nadh', 'nadp', 'nadph', 'nh4', 'co2', 'o2', 'pi', 'atp', 'adp'});
+    for j = 1:numel(exIdx)
+        exMets = metBase(model.S(:, exIdx(j)) ~= 0);
+        tf(j) = any(ismember(exMets, drugMets));
     end
 end
 
