@@ -117,7 +117,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 6. **Growth reported:**
    - each member's growth in the pair, and alone in the same joined model
    - biomass FVA at 99.99% of the community optimum, with the interval width (`FVAWidth` columns)
-7. **Infeasible pairs:** labelled `INFEASIBLE_AT_FLOOR_NO_COEXISTENCE` or `..._LOW_GROWTH`.
+7. **Infeasible pairs:** labelled `INFEASIBLE_AT_FLOOR_NO_COEXISTENCE`, or `INFEASIBLE_AT_FLOOR_LOW_GROWTH` when both members can still grow at 1e-6. For low-growth pairs, the growths of that optimum are saved.
 8. **MRM arms used:** only those with status `PASS` or `Supplemented_PASS`. Others are written as `MRM_STATUS_<status>` and left out.
 9. **Other:** `community_fva` asserts csense instead of silently creating it. Error logs include the error identifier. `rng(0)`.
 
@@ -130,14 +130,15 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 3. **New classes:**
    - **Obligate rescue:** a member can't grow alone but grows in the pair.
    - **Ambiguous:** the class differs at the reported split and at the two extreme FVA splits (flowchart 4).
-   - **No coexistence:** the pair can't coexist at the 0.001 floor. It's no longer counted as pair growth 0, which used to produce Neutralism artefacts.
+   - **No coexistence:** the pair can't coexist even at 1e-6. It's no longer counted as pair growth 0, which used to produce Neutralism artefacts.
+   - **Low-growth rescue:** both members grow at 1e-6 but not at the 0.001 floor. These are usually members that can't grow alone and are weakly rescued by the partner. They're no longer counted as No coexistence.
 4. **Failed pairs:** technical failures are "Failed" and left out.
 5. **`interactionCategories.m`:** names and colours for all classes.
 6. **Matched pairs:** each diet's plots count only the pairs classifiable in every arm (`matchedPairs.m`), so WT and MRM bars count the same pairs. N is printed.
 7. **Label and colour fixes:**
    - Plot4/5/6 had category labels and colours shifted (for example, "Neutral" was really Competition). This is fixed.
    - Plot7 counted Neutralism as Negative and Competition as Neutral. This is fixed.
-   - Plot7 leaves Ambiguous and No coexistence out of the three meta classes.
+   - Plot7 leaves Ambiguous, No coexistence and Low-growth rescue out of the three meta classes.
 8. **Plot4:** uses `caxis`, because `clim` doesn't exist in R2019b. Unclassified cells are white.
 9. **Titles:** the ext arm is titled "cutoff 1.0".
 10. **Unconstrained:** computed but not plotted (reference condition).

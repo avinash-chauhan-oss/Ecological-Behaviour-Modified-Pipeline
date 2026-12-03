@@ -40,7 +40,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - Helper functions (shared, not copied into each plot): `calcAlpha.m`, `classifyInteraction.m`, `pairInteractionType.m`, `interactionCategories.m`
 - An extra **Obligate rescue** class marks pairs where a member that cannot grow alone grows in the pair.
 - **Ambiguous (FVA):** the class is computed at the reported split and at both extreme splits of the biomass FVA range; if they differ, the pair is Ambiguous (implements "FVA at the optimum confirms the split is unique" in flowchart 4).
-- **No coexistence:** pairs that cannot coexist at the 0.001 floor get their own class instead of being counted with pair growth 0. Technical failures (MRM not PASS, missing file, solver error) are "Failed" and left out.
+- **No coexistence / Low-growth rescue:** pairs that cannot coexist at the 0.001 floor are "Low-growth rescue" if both members still grow at 1e-6, else "No coexistence"; they get their own classes instead of being counted with pair growth 0. Technical failures (MRM not PASS, missing file, solver error) are "Failed" and left out.
 - **Matched pairs:** each diet's plots count only the pairs classifiable in every arm (`matchedPairs.m`), so WT and MRM bars count the same pairs; N is printed and shown in the labels.
 - The Unconstrained condition is a reference condition: it is computed but not plotted.
 

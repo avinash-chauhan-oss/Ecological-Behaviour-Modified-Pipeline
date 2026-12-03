@@ -57,7 +57,11 @@ small test (a few models and pairs) before the full rerun.
 - `pairInteractionType.m`: class 8 **Ambiguous** (class differs at the extreme FVA splits,
   flowchart 4) and class 9 **No coexistence** (infeasible at the 0.001 floor; before, these got
   pair growth 0 and became Neutralism/Amensalism artefacts). Technical failures stay "Failed".
-- `interactionCategories.m`: names and colours for classes 8 and 9.
+- `interactionCategories.m`: names and colours for classes 8, 9 and 10.
+- Class 10 **Low-growth rescue**: status `INFEASIBLE_AT_FLOOR_LOW_GROWTH` (both members grow at
+  >= 1e-6 but not at the 0.001 floor). Pairwise now saves the pair growths of that low-growth
+  optimum. In the first run these were 183 High_Fiber and 42 Western WT pairs, all with a
+  member that cannot grow alone; before they were counted as No coexistence.
 - New `matchedPairs.m`; Plot1-7 count only pairs classifiable in every arm and print N.
 - Plot7 leaves Ambiguous / No coexistence out of the three meta classes.
 

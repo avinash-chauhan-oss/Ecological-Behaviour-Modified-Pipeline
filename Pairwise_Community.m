@@ -566,6 +566,11 @@ function [status, nRxns, totalG, m1Pair, m2Pair, m1Alone, m2Alone, m1Min, m1Max,
         solDiag = optimizeCbModel(diagModel, 'max');
         if ~isempty(solDiag) && solDiag.stat == 1 && solDiag.f >= 2e-6 - 1e-9
             status = 'INFEASIBLE_AT_FLOOR_LOW_GROWTH';
+            % [2026-12-03] keep the growths of this low-growth optimum (floor 1e-6),
+            % so the pair can be classed as Low-growth rescue instead of No coexistence
+            totalG = solDiag.f;
+            m1Pair = solDiag.x(bioIdx1);
+            m2Pair = solDiag.x(bioIdx2);
         else
             status = 'INFEASIBLE_AT_FLOOR_NO_COEXISTENCE';
         end

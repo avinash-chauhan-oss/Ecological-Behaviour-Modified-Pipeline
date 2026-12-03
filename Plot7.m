@@ -1,4 +1,4 @@
-% Plot7.m - Jaccard similarity (WT reaction sets) vs interaction type
+% Plot7_fixed.m - Jaccard similarity (WT reaction sets) vs interaction type
 % (fixed 2026-11-29) Neutral and Competition were swapped in classifyMeta; models
 % are loaded by finding the struct with .rxns (not the first field); uses
 % M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
@@ -91,7 +91,7 @@ function metaType = classifyMeta(type)
     elseif type == 3
         metaType = 3;        % neutral (3)
     else
-        metaType = NaN;      % 8 Ambiguous, 9 No coexistence: not in a meta class
+        metaType = NaN;      % 8 Ambiguous, 9 No coexistence, 10 Low-growth rescue: not in a meta class
     end
 end
 

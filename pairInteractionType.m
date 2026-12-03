@@ -17,7 +17,10 @@ function [type, a1, a2, ok, gc1, gc2, gm1, gm2] = pairInteractionType(T, row, ar
 %
 % type (see interactionCategories): 1 Mutualism, 2 Commensalism, 3 Neutralism,
 %   4 Amensalism, 5 Parasitism, 6 Competition, 7 Obligate rescue,
-%   8 Ambiguous, 9 No coexistence
+%   8 Ambiguous, 9 No coexistence, 10 Low-growth rescue
+%   10 = [2026-12-03] status INFEASIBLE_AT_FLOOR_LOW_GROWTH: the pair cannot hold both
+%        members at 0.001 but both grow at >= 1e-6 (in the first run every such pair had
+%        a member that cannot grow alone). Pair growths are from that low-growth optimum.
 %   7 = at least one member cannot grow alone but grows in the pair (calcAlpha
 %       would otherwise give exactly 1.0 there and hide this case)
 %   8 = [2026-12-03] the class is not the same across the FVA range of the split
@@ -46,7 +49,13 @@ if isnan(gm1) || isnan(gm2)
     return;
 end
 
-if startsWith(st, 'INFEASIBLE')
+if strcmp(st, 'INFEASIBLE_AT_FLOOR_LOW_GROWTH')
+    ok = true;
+    type = 10;           % coexist only below the 0.001 floor
+    gc1 = numValue(T, row, sprintf('%s_M1_Pair_%s', arm, diet));
+    gc2 = numValue(T, row, sprintf('%s_M2_Pair_%s', arm, diet));
+    return;
+elseif startsWith(st, 'INFEASIBLE')
     ok = true;
     type = 9;            % No coexistence at the 0.001 floor
     return;

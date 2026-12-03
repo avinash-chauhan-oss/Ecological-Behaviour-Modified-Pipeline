@@ -8,7 +8,7 @@ function [names, colors, arms, armTitles] = interactionCategories(T, RUN_CUT05)
 
 names = {'Mutualism (+/+)', 'Commensalism (+/0)', 'Neutralism (0/0)', ...
          'Amensalism (-/0)', 'Parasitism (+/-)', 'Competition (-/-)', 'Obligate rescue', ...
-         'Ambiguous (FVA)', 'No coexistence (0.001 floor)'};
+         'Ambiguous (FVA)', 'No coexistence (0.001 floor)', 'Low-growth rescue (<0.001)'};
 colors = [0.00 0.70 0.00;   % 1 Mutualism
           0.55 0.90 0.55;   % 2 Commensalism
           0.80 0.80 0.80;   % 3 Neutralism
@@ -17,7 +17,8 @@ colors = [0.00 0.70 0.00;   % 1 Mutualism
           0.85 0.00 0.00;   % 6 Competition
           0.20 0.40 0.90;   % 7 Obligate rescue
           0.95 0.85 0.30;   % 8 Ambiguous (class differs across the FVA range)
-          0.35 0.35 0.35];  % 9 No coexistence at the imposed floor
+          0.35 0.35 0.35;   % 9 No coexistence at the imposed floor
+          0.55 0.75 1.00];  % 10 Low-growth rescue: coexist only below the floor
 
 if nargin < 2 || isempty(RUN_CUT05)
     RUN_CUT05 = false;
