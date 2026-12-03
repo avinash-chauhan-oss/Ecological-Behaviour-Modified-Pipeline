@@ -1,65 +1,34 @@
-% Plot5.m - Sankey Transition Diagram (Modified Pipeline)
-% Shows interaction transitions from WT to MRM models across diets.
+% Plot5.m - Sankey of interaction transitions WT -> MRM   (fixed 2026-11-29)
+% Category order now matches classifyInteraction (labels were shifted before), adds
+% Obligate rescue, uses M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
+% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
+% Ambiguous (FVA) and No coexistence classes.
 
-%% Configuration
-commFile = 'Community_Results_Wide_52Models.csv';
-monoFile = 'minReactModels/minReactModels_WideSummary.csv';
+RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
+commFile  = 'Community_Results_Wide_52Models.csv';
+if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
+T = readtable(commFile, 'PreserveVariableNames', true);
 
-if ~isfile(commFile) || ~isfile(monoFile)
-    error('Required CSV files not found. Run the pipeline first.');
-end
-
-commData = readtable(commFile, 'PreserveVariableNames', true);
-monoData = readtable(monoFile, 'PreserveVariableNames', true);
-
+[catNames, ~, arms, armTitles] = interactionCategories(T, RUN_CUT05);
 dietLabels = {'High_Fiber', 'Western'};
-dietPrefixes = {'HF', 'WES'};
 dietTitles = {'High Fiber Diet', 'Western Diet'};
-mrmCuts = {'cut1', 'cut05', 'ext'};
-mrmTitles = {'MRM (Cutoff 1.0)', 'MRM (Cutoff 0.5)', 'MRM (Cutoff 0.5 + EXT)'};
+th = 0.1;
+nCat = numel(catNames);
 
-intCategories = {'Mutualism', 'Commensalism', 'Amensalism', 'Parasitism', 'Competition', 'Neutral'};
-threshold = 0.1;
-
-%% Plotting
-for d = 1:length(dietLabels)
-    diet = dietLabels{d};
-    pref = dietPrefixes{d};
-    
-    for c = 1:length(mrmCuts)
-        cut = mrmCuts{c};
-        
-        transitionMatrix = zeros(6, 6);
-        
-        for i = 1:height(commData)
-            names = strsplit(commData.Community{i}, '_AND_');
-            sp1 = names{1};
-            sp2 = names{2};
-            
-            wt_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_WT_Growth']};
-            wt_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_WT_Growth']};
-            wt_m1_comm = commData{i, ['WT_M1_Max_' diet]};
-            wt_m2_comm = commData{i, ['WT_M2_Max_' diet]};
-            
-            mrm_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_MRM_' cut]};
-            mrm_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_MRM_' cut]};
-            mrm_m1_comm = commData{i, ['MRM_' cut '_M1_Max_' diet]};
-            mrm_m2_comm = commData{i, ['MRM_' cut '_M2_Max_' diet]};
-            
-            alpha1WT = calcAlpha(wt_m1_comm, wt_m1_mono);
-            alpha2WT = calcAlpha(wt_m2_comm, wt_m2_mono);
-            idxWT = classifyInteraction(alpha1WT, alpha2WT, threshold);
-            
-            alpha1MRM = calcAlpha(mrm_m1_comm, mrm_m1_mono);
-            alpha2MRM = calcAlpha(mrm_m2_comm, mrm_m2_mono);
-            idxMRM = classifyInteraction(alpha1MRM, alpha2MRM, threshold);
-            
-            transitionMatrix(idxWT, idxMRM) = transitionMatrix(idxWT, idxMRM) + 1;
+for d = 1:numel(dietLabels)
+    mask = matchedPairs(T, arms, dietLabels{d}, th);
+    for a = 2:numel(arms)
+        transitionMatrix = zeros(nCat, nCat);
+        for i = find(mask)'
+            [tWT, ~, ~, okWT] = pairInteractionType(T, i, 'WT',    dietLabels{d}, th);
+            [tMR, ~, ~, okMR] = pairInteractionType(T, i, arms{a}, dietLabels{d}, th);
+            if okWT && okMR
+                transitionMatrix(tWT, tMR) = transitionMatrix(tWT, tMR) + 1;
+            end
         end
-        
-        figure('Name', sprintf('Transitions - %s - WT to %s', dietTitles{d}, mrmTitles{c}), 'Position', [100, 100, 800, 600]);
-        drawSankey(transitionMatrix, intCategories, intCategories);
-        title(sprintf('%s: WT \x2192 %s', dietTitles{d}, mrmTitles{c}), 'Interpreter', 'none');
+        figure('Name', sprintf('Transitions - %s - WT to %s', dietTitles{d}, armTitles{a}), 'Position', [100, 100, 900, 650]);
+        drawSankey(transitionMatrix, catNames, catNames);
+        title(sprintf('%s: WT %s %s', dietTitles{d}, char(8594), armTitles{a}), 'Interpreter', 'none');
     end
 end
 

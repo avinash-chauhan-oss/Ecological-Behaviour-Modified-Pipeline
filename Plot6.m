@@ -1,89 +1,58 @@
-% Plot6.m - Phylum-Pair Interaction Composition (Modified Pipeline)
-% Shows composition of interactions by phylum pair for WT and MRM scenarios.
+% Plot6.m - Phylum-pair interaction composition   (fixed 2026-11-29)
+% Colours now follow the classifyInteraction order (they were shifted before), adds
+% Obligate rescue, uses M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
+% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
+% Ambiguous (FVA) and No coexistence classes.
 
-%% Configuration
-commFile = 'Community_Results_Wide_52Models.csv';
-monoFile = 'minReactModels/minReactModels_WideSummary.csv';
+RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
+commFile  = 'Community_Results_Wide_52Models.csv';
+if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
+T = readtable(commFile, 'PreserveVariableNames', true);
 
-if ~isfile(commFile) || ~isfile(monoFile)
-    error('Required CSV files not found. Run the pipeline first.');
-end
-
-commData = readtable(commFile, 'PreserveVariableNames', true);
-monoData = readtable(monoFile, 'PreserveVariableNames', true);
-
+[catNames, catColors, arms, armTitles] = interactionCategories(T, RUN_CUT05);
 dietLabels = {'High_Fiber', 'Western'};
-dietPrefixes = {'HF', 'WES'};
 dietTitles = {'High Fiber Diet', 'Western Diet'};
-mrmCuts = {'cut1', 'cut05', 'ext'};
-mrmTitles = {'MRM (Cutoff 1.0)', 'MRM (Cutoff 0.5)', 'MRM (Cutoff 0.5 + EXT)'};
+th = 0.1;
+nCat = numel(catNames);
+nA = numel(arms);
 
 taxMap = getPhylumMapping();
 phyla = unique(values(taxMap));
-numPhyla = length(phyla);
+numPhyla = numel(phyla);
 phylumIdx = containers.Map(phyla, 1:numPhyla);
 
-threshold = 0.1;
+for d = 1:numel(dietLabels)
+    intData = cell(nA, 1);
+    for k = 1:nA, intData{k} = zeros(numPhyla, numPhyla, nCat); end
 
-% 1: Mutualism, 2: Commensalism, 3: Amensalism, 4: Parasitism, 5: Competition, 6: Neutral
-colorMap = [0 1 0; 0.5 1 0.5; 1 0.5 0.5; 1 0.5 0; 1 0 0; 0.8 0.8 0.8];
-
-%% Processing
-for d = 1:length(dietLabels)
-    diet = dietLabels{d};
-    pref = dietPrefixes{d};
-    
-    intData = cell(4, 1);
-    for k = 1:4
-        intData{k} = zeros(numPhyla, numPhyla, 6);
-    end
-    
-    for i = 1:height(commData)
-        names = strsplit(commData.Community{i}, '_AND_');
-        sp1 = names{1};
-        sp2 = names{2};
-        
-        p1 = taxMap(sp1);
-        p2 = taxMap(sp2);
-        idx1 = phylumIdx(p1);
-        idx2 = phylumIdx(p2);
-        
-        if idx1 > idx2
-            temp = idx1; idx1 = idx2; idx2 = temp;
-        end
-        
-        wt_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_WT_Growth']};
-        wt_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_WT_Growth']};
-        wt_m1_comm = commData{i, ['WT_M1_Max_' diet]};
-        wt_m2_comm = commData{i, ['WT_M2_Max_' diet]};
-        
-        alpha1WT = calcAlpha(wt_m1_comm, wt_m1_mono);
-        alpha2WT = calcAlpha(wt_m2_comm, wt_m2_mono);
-        typeWT = classifyInteraction(alpha1WT, alpha2WT, threshold);
-        intData{1}(idx1, idx2, typeWT) = intData{1}(idx1, idx2, typeWT) + 1;
-        
-        for c = 1:length(mrmCuts)
-            cut = mrmCuts{c};
-            mrm_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_MRM_' cut]};
-            mrm_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_MRM_' cut]};
-            mrm_m1_comm = commData{i, ['MRM_' cut '_M1_Max_' diet]};
-            mrm_m2_comm = commData{i, ['MRM_' cut '_M2_Max_' diet]};
-            
-            alpha1MRM = calcAlpha(mrm_m1_comm, mrm_m1_mono);
-            alpha2MRM = calcAlpha(mrm_m2_comm, mrm_m2_mono);
-            typeMRM = classifyInteraction(alpha1MRM, alpha2MRM, threshold);
-            intData{c+1}(idx1, idx2, typeMRM) = intData{c+1}(idx1, idx2, typeMRM) + 1;
+    mask = matchedPairs(T, arms, dietLabels{d}, th);
+    for i = find(mask)'
+        names = strsplit(T.Community{i}, '_AND_');
+        if ~isKey(taxMap, names{1}) || ~isKey(taxMap, names{2}), continue; end
+        idx1 = phylumIdx(taxMap(names{1}));
+        idx2 = phylumIdx(taxMap(names{2}));
+        lo = min(idx1, idx2); hi = max(idx1, idx2);
+        for a = 1:nA
+            [t, ~, ~, ok] = pairInteractionType(T, i, arms{a}, dietLabels{d}, th);
+            if ok
+                intData{a}(lo, hi, t) = intData{a}(lo, hi, t) + 1;
+            end
         end
     end
-    
-    figure('Name', sprintf('Phylum Interactions - %s', dietTitles{d}), 'Position', [50, 50, 1400, 400]);
-    titles = [{'WT'}, mrmTitles];
-    
-    for k = 1:4
-        subplot(1, 4, k);
-        drawPhylumGrid(intData{k}, phyla, colorMap);
-        title(sprintf('%s - %s', dietTitles{d}, titles{k}), 'Interpreter', 'none');
+
+    figure('Name', sprintf('Phylum Interactions - %s', dietTitles{d}), 'Position', [50, 50, 350 * nA + 200, 420]);
+    for k = 1:nA
+        subplot(1, nA, k);
+        drawPhylumGrid(intData{k}, phyla, catColors);
+        title(sprintf('%s - %s', dietTitles{d}, armTitles{k}), 'Interpreter', 'none');
     end
+    hold on;
+    hLeg = gobjects(nCat, 1);
+    for k = 1:nCat
+        hLeg(k) = plot(NaN, NaN, 's', 'MarkerSize', 9, 'MarkerFaceColor', catColors(k, :), 'MarkerEdgeColor', 'k');
+    end
+    legend(hLeg, catNames, 'Location', 'eastoutside');
+    hold off;
 end
 
 function drawPhylumGrid(dataMatrix, labels, colors)

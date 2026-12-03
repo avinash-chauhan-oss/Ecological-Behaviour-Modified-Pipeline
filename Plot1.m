@@ -1,72 +1,49 @@
-% Plot1.m - Interaction Types Stacked Bar
+% Plot1.m - Interaction types stacked bar (counts)   (fixed 2026-11-29)
+% Uses <arm>_M1_Pair / _M1_Alone from the community CSV (same joined model and lumen
+% diet), respects RUN_CUT05, skips pairs whose arm failed, and adds Obligate rescue.
+% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
+% Ambiguous (FVA) and No coexistence classes.
 
-commFile = 'Community_Results_Wide_52Models.csv';
-monoFile = 'minReactModels/minReactModels_WideSummary.csv';
+RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
+commFile  = 'Community_Results_Wide_52Models.csv';
+if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
+T = readtable(commFile, 'PreserveVariableNames', true);
 
-T_comm = readtable(commFile, 'PreserveVariableNames', true);
-T_mono = readtable(monoFile, 'PreserveVariableNames', true);
-
-diets = {'High_Fiber', 'Western'};
-monoPrefix = {'HF', 'WES'};
-scenarios = {'WT', 'MRM_cut1', 'MRM_cut05', 'MRM_ext'};
-monoScenarios = {'WT_Growth', 'MRM_cut1', 'MRM_cut05', 'MRM_ext'};
-
-numPairs = height(T_comm);
+[catNames, catColors, arms, armTitles] = interactionCategories(T, RUN_CUT05);
+diets = {'High_Fiber', 'Western'};  dietShort = {'HF', 'WES'};
 th = 0.1;
+nCat = numel(catNames);
 
-counts = zeros(length(diets) * length(scenarios), 6); 
-
-rowIdx = 1;
-for d = 1:length(diets)
-    diet = diets{d};
-    pref = monoPrefix{d};
-    
-    for s = 1:length(scenarios)
-        scen = scenarios{s};
-        mScen = monoScenarios{s};
-        
-        for p = 1:numPairs
-            names = strsplit(T_comm.Community{p}, '_AND_');
-            m1_name = names{1};
-            m2_name = names{2};
-            
-            idx1 = find(strcmp(T_mono.Model, m1_name));
-            idx2 = find(strcmp(T_mono.Model, m2_name));
-            
-            if isempty(idx1) || isempty(idx2)
+counts  = zeros(numel(diets) * numel(arms), nCat);
+skipped = zeros(numel(diets) * numel(arms), 1);
+labels  = cell(numel(diets) * numel(arms), 1);
+r = 0;
+for d = 1:numel(diets)
+    mask = matchedPairs(T, arms, diets{d}, th);
+    for a = 1:numel(arms)
+        r = r + 1;
+        labels{r} = sprintf('%s %s (N=%d)', dietShort{d}, strrep(arms{a}, 'MRM_', ''), sum(mask));
+        for p = 1:height(T)
+            if ~mask(p)
+                skipped(r) = skipped(r) + 1;
                 continue;
             end
-            
-            gm1 = T_mono{idx1, [pref '_' mScen]};
-            gm2 = T_mono{idx2, [pref '_' mScen]};
-            
-            if strcmp(scen, 'WT')
-                colM1 = ['WT_M1_Max_' diet];
-                colM2 = ['WT_M2_Max_' diet];
-            else
-                colM1 = [scen '_M1_Max_' diet];
-                colM2 = [scen '_M2_Max_' diet];
-            end
-            
-            gc1 = T_comm{p, colM1};
-            gc2 = T_comm{p, colM2};
-            
-            a1 = calcAlpha(gc1, gm1);
-            a2 = calcAlpha(gc2, gm2);
-            
-            type = classifyInteraction(a1, a2, th);
-            counts(rowIdx, type) = counts(rowIdx, type) + 1;
+            type = pairInteractionType(T, p, arms{a}, diets{d}, th);
+            counts(r, type) = counts(r, type) + 1;
         end
-        rowIdx = rowIdx + 1;
     end
 end
 
-figure('Position', [100, 100, 800, 600]);
-bar(counts, 'stacked');
-set(gca, 'XTick', 1:8);
-labels = {'HF WT', 'HF cut1', 'HF cut05', 'HF ext', 'WES WT', 'WES cut1', 'WES cut05', 'WES ext'};
-set(gca, 'XTickLabel', labels);
+figure('Position', [100, 100, 900, 600]);
+hb = bar(counts, 'stacked');
+for k = 1:nCat, hb(k).FaceColor = catColors(k, :); end
+set(gca, 'XTick', 1:numel(labels), 'XTickLabel', labels, 'TickLabelInterpreter', 'none');
 xtickangle(45);
-ylabel('Number of Pairs');
-title('Interaction Types Across Diets and Scenarios');
-legend({'Mutualism (+/+)', 'Commensalism (+/0)', 'Neutralism (0/0)', 'Amensalism (-/0)', 'Parasitism (+/-)', 'Competition (-/-)'}, 'Location', 'eastoutside');
+ylabel('Number of pairs');
+title('Interaction types across diets and arms');
+legend(catNames, 'Location', 'eastoutside');
+for k = 1:numel(labels)
+    if skipped(k) > 0
+        fprintf('%s: %d pairs left out (failed in at least one arm)\n', labels{k}, skipped(k));
+    end
+end

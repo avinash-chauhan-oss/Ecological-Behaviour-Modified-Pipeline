@@ -1,139 +1,116 @@
-% Plot7.m - Jaccard Similarity vs Interaction Type (Modified Pipeline)
-% Shows interaction composition by Jaccard similarity tertiles for WT and MRMs across diets.
-% Uses WT-based Jaccard similarity for categorization.
+% Plot7.m - Jaccard similarity (WT reaction sets) vs interaction type
+% (fixed 2026-11-29) Neutral and Competition were swapped in classifyMeta; models
+% are loaded by finding the struct with .rxns (not the first field); uses
+% M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
+% Meta classes: Positive = Mutualism, Commensalism, Obligate rescue;
+%               Negative = Amensalism, Parasitism, Competition; Neutral = Neutralism.
+% 2026-12-03: matched pairs only; Ambiguous and No coexistence pairs are left out
+% of the three meta classes (printed counts).
 
-%% Configuration
-commFile = 'Community_Results_Wide_52Models.csv';
-monoFile = 'minReactModels/minReactModels_WideSummary.csv';
-base_dir = pwd; % Load original .mat models from base directory
+RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
+commFile  = 'Community_Results_Wide_52Models.csv';
+base_dir  = pwd;     % folder with the original WT .mat models
+if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
+T = readtable(commFile, 'PreserveVariableNames', true);
 
-if ~isfile(commFile) || ~isfile(monoFile)
-    error('Required CSV files not found. Run the pipeline first.');
-end
-
-commData = readtable(commFile, 'PreserveVariableNames', true);
-monoData = readtable(monoFile, 'PreserveVariableNames', true);
-
+[~, ~, arms, armTitles] = interactionCategories(T, RUN_CUT05);
 dietLabels = {'High_Fiber', 'Western'};
-dietPrefixes = {'HF', 'WES'};
 dietTitles = {'High Fiber Diet', 'Western Diet'};
-mrmCuts = {'cut1', 'cut05', 'ext'};
-mrmTitles = {'MRM (Cutoff 1.0)', 'MRM (Cutoff 0.5)', 'MRM (Cutoff 0.5 + EXT)'};
+th = 0.1;
+nA = numel(arms);
+colorMap = [0.2 0.8 0.2; 0.8 0.2 0.2; 0.8 0.8 0.8];   % Positive, Negative, Neutral
 
-threshold = 0.1;
-
-% 1: Positive (Mutualism, Commensalism), 2: Negative (Amensalism, Parasitism, Competition), 3: Neutral
-colorMap = [0.2 0.8 0.2; 0.8 0.2 0.2; 0.8 0.8 0.8]; 
-
-%% Calculate Jaccard Similarities
-jaccardSim = zeros(height(commData), 1);
-
+%% Jaccard similarity of WT reaction sets
+rxnCache = containers.Map();
+jaccardSim = nan(height(T), 1);
 disp('Calculating Jaccard similarities...');
-for i = 1:height(commData)
-    names = strsplit(commData.Community{i}, '_AND_');
-    sp1 = names{1};
-    sp2 = names{2};
-    
-    S1 = load(fullfile(base_dir, [sp1 '.mat']));
-    fn1 = fieldnames(S1); m1 = S1.(fn1{1}); if iscell(m1), m1 = m1{1}; end
-    
-    S2 = load(fullfile(base_dir, [sp2 '.mat']));
-    fn2 = fieldnames(S2); m2 = S2.(fn2{1}); if iscell(m2), m2 = m2{1}; end
-    
-    rxns1 = strtrim(cellstr(m1.rxns));
-    rxns2 = strtrim(cellstr(m2.rxns));
-    
-    intersectRxns = intersect(rxns1, rxns2);
-    unionRxns = union(rxns1, rxns2);
-    
-    jaccardSim(i) = length(intersectRxns) / length(unionRxns);
+for i = 1:height(T)
+    names = strsplit(T.Community{i}, '_AND_');
+    r1 = getRxns(names{1}, base_dir, rxnCache);
+    r2 = getRxns(names{2}, base_dir, rxnCache);
+    jaccardSim(i) = numel(intersect(r1, r2)) / numel(union(r1, r2));
 end
 
-% Tertiles
-p33 = prctile(jaccardSim, 33.33);
-p66 = prctile(jaccardSim, 66.67);
-tertIdx = ones(height(commData), 1);
+p33 = prctile(jaccardSim, 100/3);
+p66 = prctile(jaccardSim, 200/3);
+tertIdx = ones(height(T), 1);
 tertIdx(jaccardSim > p33 & jaccardSim <= p66) = 2;
 tertIdx(jaccardSim > p66) = 3;
 
-%% Process & Plot
-for d = 1:length(dietLabels)
-    diet = dietLabels{d};
-    pref = dietPrefixes{d};
-    
-    compData = zeros(3, 3, 4);
-    
-    for i = 1:height(commData)
-        names = strsplit(commData.Community{i}, '_AND_');
-        sp1 = names{1};
-        sp2 = names{2};
+%% Process & plot
+for d = 1:numel(dietLabels)
+    compData = zeros(3, 3, nA);
+    nOut = zeros(1, nA);
+    mask = matchedPairs(T, arms, dietLabels{d}, th);
+    for i = find(mask)'
         t = tertIdx(i);
-        
-        wt_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_WT_Growth']};
-        wt_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_WT_Growth']};
-        wt_m1_comm = commData{i, ['WT_M1_Max_' diet]};
-        wt_m2_comm = commData{i, ['WT_M2_Max_' diet]};
-        
-        alpha1WT = calcAlpha(wt_m1_comm, wt_m1_mono);
-        alpha2WT = calcAlpha(wt_m2_comm, wt_m2_mono);
-        typeWT = classifyMeta(alpha1WT, alpha2WT, threshold);
-        compData(t, typeWT, 1) = compData(t, typeWT, 1) + 1;
-        
-        for c = 1:length(mrmCuts)
-            cut = mrmCuts{c};
-            mrm_m1_mono = monoData{strcmp(monoData.Model, sp1), [pref '_MRM_' cut]};
-            mrm_m2_mono = monoData{strcmp(monoData.Model, sp2), [pref '_MRM_' cut]};
-            mrm_m1_comm = commData{i, ['MRM_' cut '_M1_Max_' diet]};
-            mrm_m2_comm = commData{i, ['MRM_' cut '_M2_Max_' diet]};
-            
-            alpha1MRM = calcAlpha(mrm_m1_comm, mrm_m1_mono);
-            alpha2MRM = calcAlpha(mrm_m2_comm, mrm_m2_mono);
-            typeMRM = classifyMeta(alpha1MRM, alpha2MRM, threshold);
-            compData(t, typeMRM, c+1) = compData(t, typeMRM, c+1) + 1;
+        for a = 1:nA
+            type = pairInteractionType(T, i, arms{a}, dietLabels{d}, th);
+            m = classifyMeta(type);
+            if isnan(m)
+                nOut(a) = nOut(a) + 1;
+                continue;
+            end
+            compData(t, m, a) = compData(t, m, a) + 1;
         end
     end
-    
-    figure('Name', sprintf('Jaccard vs Interaction - %s', dietTitles{d}), 'Position', [100, 100, 800, 600]);
-    titles = [{'WT'}, mrmTitles];
+    fprintf('%s: Ambiguous / No coexistence pairs left out per arm:%s\n', dietLabels{d}, sprintf(' %d', nOut));
+
+    figure('Name', sprintf('Jaccard vs Interaction - %s', dietTitles{d}), 'Position', [100, 100, 250 * nA + 300, 600]);
     yLabels = {'Low', 'Medium', 'High'};
-    
     maxTotal = max(sum(compData, 2), [], 'all');
-    
+    if maxTotal == 0, maxTotal = 1; end
     hold on;
-    for sc = 1:4
+    for sc = 1:nA
         for t = 1:3
             counts = squeeze(compData(t, :, sc));
             total = sum(counts);
             if total > 0
-                drawScaledPie(sc, 4-t, counts, colorMap, total, maxTotal, 0.4);
+                drawScaledPie(sc, 4 - t, counts, colorMap, total, maxTotal, 0.4);
             end
         end
     end
-    
-    xlim([0.5 4.5]); ylim([0.5 3.5]);
-    xticks(1:4); xticklabels(titles);
-    yticks(1:3); yticklabels(flipud(yLabels')); ylabel('Jaccard Similarity Tertile');
+    xlim([0.5 nA + 0.5]); ylim([0.5 3.5]);
+    xticks(1:nA); xticklabels(armTitles);
+    yticks(1:3); yticklabels(fliplr(yLabels)); ylabel('Jaccard similarity tertile');
     set(gca, 'TickLabelInterpreter', 'none', 'FontSize', 10);
-    title(sprintf('Interaction Composition by Similarity - %s', dietTitles{d}));
-    
-    legH = gobjects(3,1);
-    for k=1:3
-        legH(k) = fill(NaN, NaN, colorMap(k,:));
+    title(sprintf('Interaction composition by similarity - %s', dietTitles{d}));
+    legH = gobjects(3, 1);
+    for k = 1:3
+        legH(k) = fill(NaN, NaN, colorMap(k, :));
     end
     legend(legH, {'Positive', 'Negative', 'Neutral'}, 'Location', 'northeastoutside');
-    
     axis normal; box on; hold off;
 end
 
-function metaType = classifyMeta(alpha1, alpha2, threshold)
-    type = classifyInteraction(alpha1, alpha2, threshold);
-    if ismember(type, [1, 2])
-        metaType = 1;
-    elseif ismember(type, [3, 4, 5])
-        metaType = 2;
+function metaType = classifyMeta(type)
+    if ismember(type, [1, 2, 7])
+        metaType = 1;        % positive
+    elseif ismember(type, [4, 5, 6])
+        metaType = 2;        % negative
+    elseif type == 3
+        metaType = 3;        % neutral (3)
     else
-        metaType = 3;
+        metaType = NaN;      % 8 Ambiguous, 9 No coexistence: not in a meta class
     end
+end
+
+function rx = getRxns(name, base_dir, cache)
+    if isKey(cache, name)
+        rx = cache(name);
+        return;
+    end
+    S = load(fullfile(base_dir, [name '.mat']));
+    fn = fieldnames(S);
+    m = [];
+    for k = 1:numel(fn)
+        tmp = S.(fn{k});
+        if iscell(tmp) && ~isempty(tmp), tmp = tmp{1}; end
+        if isstruct(tmp) && isfield(tmp, 'rxns'), m = tmp; break; end
+    end
+    if isempty(m), error('No COBRA model found in %s.mat', name); end
+    rx = strtrim(cellstr(m.rxns));
+    cache(name) = rx; %#ok<NASGU>  containers.Map is a handle object
 end
 
 function drawScaledPie(x, y, counts, colors, total, maxTotal, maxRadius)

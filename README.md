@@ -1,24 +1,33 @@
 # Ecological Behaviour of Minimal Reactomes (Modified Pipeline)
 
-This repository contains the upgraded MATLAB pipeline for extracting Minimal Reactomes from 52 AGORA2 gut microbiome models and analyzing their pairwise ecological interactions under two dietary conditions.
+This repository contains the upgraded MATLAB pipeline for extracting Minimal Reactomes from 52 AGORA2 gut microbiome models and analyzing their pairwise ecological interactions under three conditions (High Fiber, Western, Unconstrained).
 
 ## Pipeline Overview
 
 ### 1. Diet Application (`applyDiet.m`)
-- Applies two physiological diets: **High Fiber** and **Western** (from VMH database).
-- Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`).
+- Applies two physiological diets, **High Fiber** and **Western** (VMH), plus an **Unconstrained** condition (all exchanges open).
+- Oxygen exchange is closed in every condition (anaerobic gut); biomass cannot be taken up.
+- Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`), refuses ambiguous lower-case name collisions, and reports the diet mapping rate per model.
 
 ### 2. Minimal Reactome Extraction (`Minimal_Reactomes.m`)
-- **Wild-Type Rescue:** Models that cannot grow on a diet are rescued using `minimalMedium()` from the COBRA Toolbox. The lacking media components are supplemented and the model is flagged as `Supplemented`.
-- **Three Reduction Scenarios:**
-  - **Scenario 1 (`cut1`):** `GrowthRateCutoff = 1.0` — near-WT growth required (strict).
-  - **Scenario 2 (`cut05`):** `GrowthRateCutoff = 0.5` — 50% WT growth sufficient (relaxed, larger genome retained).
-  - **Scenario 3 (`ext`):** `GrowthRateCutoff = 0.5` + all exchange and transport reactions preserved in the elite list (ensures community interaction capability).
+- **Wild-Type Rescue:** if WT growth on the plain diet is below 1e-6 (the same threshold used for extinction), a minimal supplement is found in MATLAB (a MILP that adds the fewest extra exchange uptakes needed to reach min(0.01 1/h, 95% of the maximum), oxygen closed, biomass exchange never used as a nutrient). This replaces the COBRApy `minimal_medium` step of the original plan: it solves the same minimum-cardinality problem without a Python dependency, and only adds what the diet does not already supply. Nutrients are selected by their actual extra uptake flux (> 1e-9 beyond the diet), with the MILP integer tolerance at 1e-9, so trace cofactors are never dropped. The supplement is used only to build the MRM; WT growth on the plain diet is still reported as 0 and the MRM is flagged `Supplemented`.
+- **Biomass exchange:** in every condition its uptake is closed (lb = 0) and its secretion stays open (ub = 1000). Closing it in both directions would make growth infeasible, because biomass would have nowhere to go.
+- **Model categories:**
+  - **WT:** the unmodified AGORA2 model.
+  - **MRM-strict (`cut1`):** `GrowthRateCutoff = 1.0`, only the ATP maintenance reaction protected.
+  - **MRM-eco (`ext`):** `GrowthRateCutoff = 1.0`, every `EX_` reaction and every reaction with a metabolite in `[e]` protected (the ecological interface).
+  - Optional **`cut05`** (`RUN_CUT05 = true`): strict arm at `GrowthRateCutoff = 0.5`.
+- Internal (non-exchange, non-transport) reaction counts are reported so strict and eco arms are comparable. All alternative minimal reactomes of minimum size (`Jmin_<arm>`) and every viable candidate found by MinReact (`Jall_<arm>`, sparse logical) are saved.
+- **pFBA classes (`pFBALocal.m`):** blocked, zero-flux and MLE reactions use loopless FVA (`LLC-NS`). If a loopless FVA reports the model infeasible (LP growth that needs an energy-generating cycle), that FVA is rerun as plain FVA and the arm is flagged in the `LooplessFallback_<arm>` columns of `minReactModels_Summary.csv`. The pFBA-optimal / ELE step minimises total flux and uses plain FVA: at the minimum-flux optimum no loop can carry flux, so it is exact (loopless preprocessing would also misread the total-flux row). The classes are computed once and shared by `cut1` and `ext` (they do not depend on the protected list).
 
 ### 3. Pairwise Community Analysis (`Pairwise_Community.m`)
-- Communities are grown on the **original, unsupplemented diets** (not the supplemented diet used during rescue).
-- Evaluates WT and all three MRM variants in pairwise combinations (1,326 pairs).
-- Computes FVA-based growth ranges at the community optimum for robust interaction classification.
+- Communities are grown on the **original, unsupplemented diets** applied to the shared lumen (set `APPLY_SUPPLEMENT_IN_PAIR = true` to also give rescued members their supplement).
+- Coexistence is **imposed**, as in the standard method (`simulatePairwiseInteractions`): each member's biomass has a floor of 0.001. No fixed abundance ratio is used.
+- Biomass cannot pass between members; csense and IEX bounds are checked after joining.
+- Evaluates WT and the MRM arms in pairwise combinations (1,326 pairs).
+- Reports each member's growth in the pair and alone in the same joined model, plus biomass FVA at 99.99% of the community optimum and the interval width.
+- Only MRM arms with status `PASS` or `Supplemented_PASS` are used; other arms (e.g. `SuboptimalMRM`) are written as `MRM_STATUS_<status>` and left out.
+- **Coupling constraints are not used** (by design, as in flowchart 3). Limitation: a member held at the 0.001 floor can still carry large metabolic flux for its partner. `coupleRxnList2Rxn` (c = 400, u = 0.01, as in `joinModelsPairwiseFromList`) can be added after joining in a later version.
 
 ### 4. Visualization (`Plot1.m` – `Plot7.m`)
 - **Plot 1:** Interaction types stacked bar chart (WT + 3 MRM cuts × 2 diets)
@@ -28,7 +37,16 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - **Plot 5:** Sankey transition diagram (WT → MRM interaction shifts)
 - **Plot 6:** Phylum-pair interaction composition (scaled pie charts)
 - **Plot 7:** Jaccard similarity vs interaction type (tertile bins)
-- Helper functions: `calcAlpha.m`, `classifyInteraction.m`
+- Helper functions (shared, not copied into each plot): `calcAlpha.m`, `classifyInteraction.m`, `pairInteractionType.m`, `interactionCategories.m`
+- An extra **Obligate rescue** class marks pairs where a member that cannot grow alone grows in the pair.
+- **Ambiguous (FVA):** the class is computed at the reported split and at both extreme splits of the biomass FVA range; if they differ, the pair is Ambiguous (implements "FVA at the optimum confirms the split is unique" in flowchart 4).
+- **No coexistence:** pairs that cannot coexist at the 0.001 floor get their own class instead of being counted with pair growth 0. Technical failures (MRM not PASS, missing file, solver error) are "Failed" and left out.
+- **Matched pairs:** each diet's plots count only the pairs classifiable in every arm (`matchedPairs.m`), so WT and MRM bars count the same pairs; N is printed and shown in the labels.
+- The Unconstrained condition is a reference condition: it is computed but not plotted.
+
+### 5. Validation and analysis
+- `Validate_PreRun.m`: run before a full rerun; fails loudly on diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation and status checks.
+- `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (strict vs eco), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
 
 ## Hypothesis
 - If genome is reduced, interaction is more (organisms depend on partners).
@@ -38,14 +56,22 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 
 ## Execution
 Run the scripts in order using MATLAB R2019b+ with the COBRA Toolbox and Gurobi:
-1. `Minimal_Reactomes.m`
-2. `Pairwise_Community.m`
-3. `Plot1.m` through `Plot7.m` (require output CSVs from steps 1–2)
+1. `Validate_PreRun.m`
+2. `Minimal_Reactomes.m`
+3. `Pairwise_Community.m`
+4. `Plot1.m` through `Plot7.m` and `Analysis_MRM_Repertoire.m` (require the outputs of steps 2–3)
 
-## Requirements
-- MATLAB R2019b or higher
-- Gurobi Optimizer
-- COBRA Toolbox v3.0+
+Add the MinReact folder with `addpath` (not `genpath`): its `sparseLP` and `fastFVA` subfolders are old COBRA 2 copies that shadow COBRA Toolbox 3.
+
+Files outside this folder:
+- `MinReact/minReact.m`, `MinReact/pFBALocal.m`: copy over the files in your RamanLab MinReact folder.
+- `cobratoolbox_patch/fluxVariability.m`: **replaces** COBRA Toolbox's `src/analysis/FVA/fluxVariability.m` on purpose (stat-3 incumbents are used with a warning instead of aborting, `addCOBRAConstraints` restored, objective flux clipping). `fastFVA.m` is not part of this repository and is not called by the pipeline.
+
+## Requirements (pinned versions)
+- MATLAB R2019b
+- Gurobi Optimizer: version `<fill in, e.g. output of gurobi_cl --version>`
+- COBRA Toolbox: opencobra/cobratoolbox commit `a02e4a0` (May 2026), with the local `fluxVariability.m` patch (stat 3 handling on the initial solve and per reaction, bound clipping) and the `initCobraToolbox.m` git-check bypass
+- MinReact: RamanLab/MinReact commit `138dfb2`, with the modified `minReact.m` and `pFBALocal.m` from this repository
 
 ## Author
 **Avinash Chauhan**
