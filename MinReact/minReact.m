@@ -41,6 +41,12 @@ function [Jmin, minReactNo, info] = minReact(model, GrowthRateCutoff, tol, eliLi
 %  - Optional RxnClasses input (reuse pFBALocal between arms with the same cutoff).
 %  - Third output 'info': RxnClasses, LooplessFallback flag, and all viable
 %    candidates (JnzAll, JnzRxns), so alternatives larger than the minimum are kept.
+%  - Guard after closing blocked/zero-flux/MLE reactions: if growth is lost, the MLE
+%    reactions that growth needs are reopened (info.ReopenedRxns). Low-growth models
+%    (Blautia wexlerae, Coprococcus catus, Lactobacillus mucosae on High_Fiber) lost
+%    growth because a needed reaction carried less than tol at the optimum.
+%  - Repair of each candidate: if the reduced network fails, the fewest reactions with
+%    flux below tol (largest first) are added back before the candidate is rejected.
 
 REL_TOL = 1e-4;   % relative growth tolerance, must match get_minimal_reactome
 ABS_TOL = 1e-7;   % absolute growth tolerance, must match get_minimal_reactome
@@ -64,7 +70,7 @@ eliList = cellstr(eliList(:));
 
 nRxns = numel(model.rxns);
 
-info = struct('RxnClasses', [], 'LooplessFallback', false, ...
+info = struct('RxnClasses', [], 'LooplessFallback', false, 'ReopenedRxns', {{}}, ...
     'JnzAll', zeros(0, nRxns), 'JnzRxns', zeros(0, 1));
 
 % Wild-type growth
@@ -114,8 +120,41 @@ MLE_Rxns      = local_ids(RxnClasses.MLE_Rxns, model.rxns);
 
 % Close zero-flux, blocked and MLE reactions, except protected ones
 RxnsToRemove = setdiff([ZeroFlux_Rxns; Blocked_Rxns; MLE_Rxns], rxnsNotToRemove);
-modelNew.lb(RxnsToRemove) = 0;
-modelNew.ub(RxnsToRemove) = 0;
+modelClosed = modelNew;
+modelClosed.lb(RxnsToRemove) = 0;
+modelClosed.ub(RxnsToRemove) = 0;
+
+% [2026-12-03] Guard: at low growth an essential reaction can carry less flux than tol
+% at the optimum (e.g. sink_PGPm1[c] in Coprococcus catus at 0.016 1/h), so FVA calls
+% it MLE and closing it kills growth. If that happens, reopen the MLE reactions, then
+% close them again one by one, keeping closed only those whose closure keeps growth.
+info.ReopenedRxns = {};
+if ~grows_enough(modelClosed, bioIdx, acceptGrowth)
+    mleClosed = setdiff(MLE_Rxns, rxnsNotToRemove);
+    modelTry  = modelClosed;
+    modelTry.lb(mleClosed) = model.lb(mleClosed);
+    modelTry.ub(mleClosed) = model.ub(mleClosed);
+    if ~grows_enough(modelTry, bioIdx, acceptGrowth)
+        % last resort: close nothing (zero-norm step below still removes reactions)
+        modelTry = modelNew;
+        mleClosed = RxnsToRemove;
+    end
+    reopened = [];
+    for r = mleClosed(:)'
+        t = modelTry; t.lb(r) = 0; t.ub(r) = 0;
+        if grows_enough(t, bioIdx, acceptGrowth)
+            modelTry = t;
+        else
+            reopened(end+1, 1) = r; %#ok<AGROW>
+        end
+    end
+    info.ReopenedRxns = model.rxns(reopened);
+    RxnsToRemove = setdiff(RxnsToRemove, reopened);
+    warning('minReact:ReopenedRxns', '%d pre-closed reaction(s) were needed for growth and kept open: %s', ...
+        numel(reopened), strjoin(info.ReopenedRxns(:)', ', '));
+    modelClosed = modelTry;
+end
+modelNew = modelClosed;
 
 pFBAOpt_Rxns = setdiff(pFBAOpt_Rxns, rxnsNotToRemove);
 
@@ -136,14 +175,45 @@ for k = 0:numel(pFBAOpt_Rxns)
         continue;
     end
 
-    Jnz = abs(solnMod.x(1:nRxns)) > tol;
+    xMod = abs(solnMod.x(1:nRxns));
+    Jnz = xMod > tol;
     Jnz = Jnz | protectMask;          % protected reactions are always kept
 
     % Viability of the reduced network
+    modelBase = modelMod;
     modelMod.lb(~Jnz) = 0;
     modelMod.ub(~Jnz) = 0;
     modelMod.lb(bioIdx) = 0;          % test growth freely, then compare with the target
     solnModNew = optimizeCbModel(modelMod, 'max', 'one');
+
+    % [2026-12-03] Repair: reactions with flux below tol (but not zero) can still be
+    % needed at low growth. Add them back, largest flux first, as few as needed.
+    if ~(isfield(solnModNew, 'f') && ~isempty(solnModNew.f) && solnModNew.stat == 1 ...
+            && solnModNew.f >= acceptGrowth)
+        small = find(~Jnz & xMod > 0);
+        [~, ord] = sort(xMod(small), 'descend');
+        small = small(ord);
+        nOK = [];
+        n = 1;
+        while n <= numel(small)               % doubling search for a working count
+            if reduced_grows(modelBase, Jnz, small(1:n), bioIdx, acceptGrowth), nOK = n; break; end
+            if n == numel(small), break; end
+            n = min(2 * n, numel(small));
+        end
+        if ~isempty(nOK)                      % binary search for the smallest count
+            lo = floor(nOK / 2) + 1; hi = nOK;
+            while lo < hi
+                mid = floor((lo + hi) / 2);
+                if reduced_grows(modelBase, Jnz, small(1:mid), bioIdx, acceptGrowth), hi = mid; else, lo = mid + 1; end
+            end
+            Jnz(small(1:hi)) = true;
+            modelMod = modelBase;
+            modelMod.lb(~Jnz) = 0;
+            modelMod.ub(~Jnz) = 0;
+            modelMod.lb(bioIdx) = 0;
+            solnModNew = optimizeCbModel(modelMod, 'max', 'one');
+        end
+    end
 
     if isfield(solnModNew, 'f') && ~isempty(solnModNew.f) && solnModNew.stat == 1 ...
             && solnModNew.f >= acceptGrowth
@@ -164,6 +234,18 @@ end
 
 minReactNo = min(JnzRxns);
 Jmin = unique(JnzAll(JnzRxns == minReactNo, :), 'rows');
+end
+
+function ok = grows_enough(m, bioIdx, acceptGrowth)
+m.lb(bioIdx) = 0;
+s = optimizeCbModel(m, 'max');
+ok = isfield(s, 'f') && ~isempty(s.f) && s.stat == 1 && s.f >= acceptGrowth;
+end
+
+function ok = reduced_grows(m, Jnz, extra, bioIdx, acceptGrowth)
+J = Jnz; J(extra) = true;
+m.lb(~J) = 0; m.ub(~J) = 0;
+ok = grows_enough(m, bioIdx, acceptGrowth);
 end
 
 function ids = local_ids(names, allRxns)

@@ -18,6 +18,13 @@ small test (a few models and pairs) before the full rerun.
   FVA and `RxnClasses.LooplessFallback` is set.
 
 ### `minReact.m`
+- Guard after closing blocked / zero-flux / MLE reactions: if growth is lost, the MLE
+  reactions growth needs are reopened (`info.ReopenedRxns`, warning `minReact:ReopenedRxns`).
+  In the first full run Blautia wexlerae, Coprococcus catus and Lactobacillus mucosae had no
+  MRM on High_Fiber: at their low growth a needed reaction (e.g. `sink_PGPm1[c]`) carried
+  less flux than tol, was classed MLE and closed.
+- Candidate repair: if a reduced network fails, the fewest reactions with flux below tol
+  (largest first) are added back before the candidate is rejected.
 - Optional 5th input `RxnClasses` (reuse pFBALocal between arms with the same cutoff).
 - 3rd output `info`: `RxnClasses`, `LooplessFallback`, and every viable candidate
   (`JnzAll`, `JnzRxns`), not only the minimum-size ones.
