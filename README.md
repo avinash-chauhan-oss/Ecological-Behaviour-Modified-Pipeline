@@ -69,7 +69,7 @@ Files outside this folder:
 
 ## Requirements (pinned versions)
 - MATLAB R2019b
-- Gurobi Optimizer: version `<fill in, e.g. output of gurobi_cl --version>`
+- Gurobi Optimizer 13.0.2 (build v13.0.2rc1, win64), MATLAB interface in `C:\gurobi1302\win64\matlab`
 - COBRA Toolbox: opencobra/cobratoolbox commit `a02e4a0` (May 2026), with the local `fluxVariability.m` patch (stat 3 handling on the initial solve and per reaction, bound clipping) and the `initCobraToolbox.m` git-check bypass
 - MinReact: RamanLab/MinReact commit `138dfb2`, with the modified `minReact.m` and `pFBALocal.m` from this repository
 
