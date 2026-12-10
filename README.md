@@ -1,13 +1,13 @@
 # Ecological Behaviour of Minimal Reactomes (Modified Pipeline)
 
-This repository contains the upgraded MATLAB pipeline for extracting Minimal Reactomes from 52 AGORA2 gut microbiome models and analyzing their pairwise ecological interactions under three conditions (High Fiber, Western, Unconstrained).
+This repository contains the upgraded MATLAB pipeline for extracting Minimal Reactomes from 52 AGORA2 gut microbiome models and analysing their pairwise ecological interactions under three conditions (High Fiber, Western, Unconstrained).
 
 ## Pipeline Overview
 
 ### 1. Diet Application (`applyDiet.m`)
 - Applies two physiological diets, **High Fiber** and **Western** (VMH), plus an **Unconstrained** condition (all exchanges open).
 - Oxygen exchange is closed in every condition (anaerobic gut); biomass cannot be taken up.
-- Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`), refuses ambiguous lower-case name collisions, and reports the diet mapping rate per model.
+- Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`), refuses ambiguous lowercase name collisions, and reports the diet mapping rate per model.
 
 ### 2. Minimal Reactome Extraction (`Minimal_Reactomes.m`)
 - **Wild-Type Rescue:** if WT growth on the plain diet is below 1e-6 (the same threshold used for extinction), a minimal supplement is found in MATLAB (a MILP that adds the fewest extra exchange uptakes needed to reach min(0.01 1/h, 95% of the maximum), oxygen closed, biomass exchange never used as a nutrient). This replaces the COBRApy `minimal_medium` step of the original plan: it solves the same minimum-cardinality problem without a Python dependency, and only adds what the diet does not already supply. Nutrients are selected by their actual extra uptake flux (> 1e-9 beyond the diet), with the MILP integer tolerance at 1e-9, so trace cofactors are never dropped. The supplement is used only to build the MRM; WT growth on the plain diet is still reported as 0 and the MRM is flagged `Supplemented`.
@@ -29,7 +29,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - Only MRM arms with status `PASS` or `Supplemented_PASS` are used; other arms (e.g. `SuboptimalMRM`) are written as `MRM_STATUS_<status>` and left out.
 - **Coupling constraints are not used** (by design, as in flowchart 3). Limitation: a member held at the 0.001 floor can still carry large metabolic flux for its partner. `coupleRxnList2Rxn` (c = 400, u = 0.01, as in `joinModelsPairwiseFromList`) can be added after joining in a later version.
 
-### 4. Visualization (`Plot1.m` – `Plot7.m`)
+### 4. Visualisation (`Plot1.m` – `Plot7.m`)
 - **Plot 1:** Interaction types stacked bar chart (WT + 3 MRM cuts × 2 diets)
 - **Plot 2:** Monoculture vs community growth scatter (4×2 grid)
 - **Plot 3:** Interaction composition as normalised percentages
@@ -49,10 +49,10 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (strict vs eco), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
 
 ## Hypothesis
-- If genome is reduced, interaction is more (organisms depend on partners).
-- If genome is big, organisms are self-sustaining, so interactions are less.
-- If genome is very small, the potential for interaction (exchanges) might also get reduced.
-- Changing the growth cutoff changes the genome size, which changes the interaction type.
+- Greater genome reduction leads to more inter-species interactions, as streamlined organisms depend more heavily on metabolic partners.
+- Larger genomes allow organisms to remain metabolically self-sustaining, resulting in fewer pairwise interactions.
+- Below a very small genome size, the potential for metabolic exchange—and thus interaction—may also decrease.
+- Adjusting the growth-rate cutoff alters the minimal genome size, which in turn shifts pairwise interaction types.
 
 ## Execution
 Run the scripts in order using MATLAB R2019b+ with the COBRA Toolbox and Gurobi:
@@ -76,3 +76,6 @@ Files outside this folder:
 ## Author
 **Avinash Chauhan**
 GitHub: [@avinash-chauhan-oss](https://github.com/avinash-chauhan-oss)
+
+## License
+MIT, see [LICENSE](LICENSE).
