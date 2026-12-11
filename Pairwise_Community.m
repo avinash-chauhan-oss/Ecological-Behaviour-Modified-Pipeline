@@ -408,8 +408,12 @@ parfor p = 1:nPairs
 end
 
 Results = vertcat(WorkerResults{:});
-ResultTable = cell2table(Results, 'VariableNames', headers);
+% [2026-12-11] Readable CSV: blank = not applicable / not computed (no NaN), numbers
+% with 15 significant digits, 0 = a real zero. Every column is explained in
+% Community_Results_ColumnGuide.csv. Plot1-7 read blanks as NaN, as before.
+ResultTable = cell2table(cells_to_text(Results), 'VariableNames', headers);
 writetable(ResultTable, output_csv);
+write_community_column_guide(fullfile(base_dir, 'Community_Results_ColumnGuide.csv'), dietLabels, mrmCuts);
 
 fprintf('\n-----------------------------------------------------\n');
 fprintf('ANALYSIS COMPLETE\nTotal Time : %.2f minutes\n', toc(OverallTimer)/60);
@@ -418,6 +422,42 @@ fprintf('-----------------------------------------------------\n');
 
 
 % --- LOCAL HELPER FUNCTIONS ---
+
+function C = cells_to_text(C)
+    % Every cell as text: NaN or empty -> '' (blank), numbers -> %.15g, text unchanged
+    for k = 1:numel(C)
+        x = C{k};
+        if ischar(x)
+            continue;
+        elseif isstring(x)
+            C{k} = char(x);
+        elseif isempty(x) || ((isnumeric(x) || islogical(x)) && isnan(double(x)))
+            C{k} = '';
+        else
+            C{k} = sprintf('%.15g', double(x));
+        end
+    end
+end
+
+function write_community_column_guide(outFile, dietLabels, mrmCuts)
+    % What every column of Community_Results_Wide_52Models.csv means
+    arms = strjoin([{'WT'}, strcat('MRM_', mrmCuts)], ', ');
+    G = {
+    '(all columns)', 'Conventions', 'Blank = not applicable or not computed. 0 is always a real value. Growth in 1/h.', ''
+    'Community', 'Pair of AGORA2 models', '<model 1>_AND_<model 2> (M1 = first, M2 = second)', ''
+    'Partner_Supp_<diet>', 'Which members needed the minimal-supplement rescue in Minimal_Reactomes for this diet', 'None; M1; M2; Both; Missing_MRM_File; LOAD_ERROR. Pairs grow on the plain diet (APPLY_SUPPLEMENT_IN_PAIR = false), so a rescued member usually cannot grow alone here', ''
+    '<arm>_Status_<diet>', ['Outcome of the pair simulation for one arm (' arms ')'], 'OK = both members grow at the 0.001 floor; INFEASIBLE_AT_FLOOR_LOW_GROWTH = cannot hold both at 0.001 but both grow at >= 1e-6 (class Low-growth rescue); INFEASIBLE_AT_FLOOR_NO_COEXISTENCE = cannot coexist even at 1e-6 (class No coexistence); SOLVER_STAT_<n> = solver problem; MRM_STATUS_<s1>|<s2> = a member MRM is not PASS / Supplemented_PASS (pair not run); M1_MRM_FAILED / M2_MRM_FAILED / BOTH_MRM_FAILED / MISSING_MRM_FILE = no MRM (pair not run); ERROR: / WT_BUILD_ERROR: <message>', 'never blank'
+    '<arm>_Rxns_<diet>', 'Reactions in the joined pair model', 'count', 'pair not run'
+    '<arm>_Growth_<diet>', 'Total community growth (M1 + M2) at the optimum', '1/h; for LOW_GROWTH: the optimum with a 1e-6 floor', 'NO_COEXISTENCE, or pair not run'
+    '<arm>_M1_Pair_<diet> / _M2_Pair_', 'Growth of each member in the pair at that optimum', '1/h', 'NO_COEXISTENCE, or pair not run'
+    '<arm>_M1_Alone_<diet> / _M2_Alone_', 'Growth of each member alone in the same joined model (partner switched off, no floor)', '1/h; 0 = cannot grow alone on this diet', 'solver could not decide, or pair not run'
+    '<arm>_M1_Min_<diet> / _M1_Max_ / _M2_Min_ / _M2_Max_', 'Range (FVA) of each member''s growth while the community keeps 99.99% of its optimum', '1/h', 'status not OK (LOW_GROWTH, NO_COEXISTENCE, not run)'
+    '<arm>_M1_FVAWidth_<diet> / _M2_FVAWidth_', 'Max - Min of that range; large = the split between members is not unique (class may be Ambiguous)', '1/h', 'status not OK'
+    '<diet>', 'Condition suffix', strjoin(dietLabels, ', '), ''
+    };
+    T = cell2table(G, 'VariableNames', {'Column', 'Meaning', 'Values_or_units', 'Blank_means'});
+    writetable(T, outFile);
+end
 
 function st = mrm_status(MS, cutName)
     st = 'UNKNOWN';

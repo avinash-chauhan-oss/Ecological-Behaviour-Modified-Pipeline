@@ -33,6 +33,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - Biomass cannot pass between members; csense and IEX bounds are checked after joining.
 - Evaluates WT and the MRM arms in pairwise combinations (1,326 pairs).
 - Reports each member's growth in the pair and alone in the same joined model, plus biomass FVA at 99.99% of the community optimum and the interval width.
+- **Output** `Community_Results_Wide_52Models.csv`: blank = not applicable / not computed (e.g. no pair growth for `INFEASIBLE_AT_FLOOR_NO_COEXISTENCE`, no FVA unless the status is `OK`), 0 is a real value (e.g. `M1_Alone` 0 = cannot grow alone). Every column and status is explained in `Community_Results_ColumnGuide.csv`.
 - Only MRM arms with status `PASS` or `Supplemented_PASS` are used; other arms (e.g. `SuboptimalMRM`) are written as `MRM_STATUS_<status>` and left out.
 - **Coupling constraints are not used** (by design, as in flowchart 3). Limitation: a member held at the 0.001 floor can still carry large metabolic flux for its partner. `coupleRxnList2Rxn` (c = 400, u = 0.01, as in `joinModelsPairwiseFromList`) can be added after joining in a later version.
 

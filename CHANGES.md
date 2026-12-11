@@ -1,3 +1,12 @@
+# Changes 2026-12-11 (3): readable community CSV
+
+- `Pairwise_Community.m`: `Community_Results_Wide_52Models.csv` uses blank instead of NaN
+  for not applicable / not computed (numbers kept at 15 significant digits), and the run
+  writes `Community_Results_ColumnGuide.csv` explaining every column, status and what a
+  blank means. Plot1-7 read blanks as NaN, so their results do not change.
+- The 2026-12-11 Pairwise CSV was reformatted with the same rule (no rerun; the
+  interaction classes computed from it are identical).
+
 # Changes 2026-12-11 (2): readable summary CSVs
 
 - New `readableSummary.m`: writes the summary tables with one convention. Blank = not
