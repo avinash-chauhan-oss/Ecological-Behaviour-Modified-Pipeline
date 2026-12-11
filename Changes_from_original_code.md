@@ -6,6 +6,48 @@ This file lists every change in the current pipeline compared with the original 
 - **`minReact.m` and `pFBALocal.m`:** compared with RamanLab's MinReact.
 - **`fluxVariability.m`:** compared with the COBRA Toolbox original.
 
+The original repository version is commit `5ee4184` (7 Oct 2026, "Initial commit: Upgraded Ecological Behaviour Pipeline").
+
+## At a glance
+
+**Modified (were in the original repository)**
+
+| File | Main change |
+|---|---|
+| `Minimal_Reactomes.m` | Rescue now COBRApy `minimal_medium` on top of the diet (was COBRA `minimalMedium` with every exchange open at -1000 and missing ones set to -10); third condition Unconstrained; eco arm (`ext`) at cutoff 1.0 (was 0.5); cut05 optional and off (always ran before); WT never saved as an MRM; all alternatives saved; more summary columns; readable CSVs with a column guide |
+| `Pairwise_Community.m` | Checks after joining (csense, IEX bounds, no biomass transfer), coupling fields removed before joining, growth in pair and alone from the same model, FVA width, infeasible pairs split into No coexistence / Low-growth rescue, only PASS MRMs used, readable CSV with a column guide |
+| `applyDiet.m` | Unconstrained condition fixed (biomass secretion open), O2 always closed and checked, uptake sign fixed, mapping report as 2nd output |
+| `calcAlpha.m` | Uses the shared viability threshold |
+| `Plot1.m`-`Plot7.m` | Shared classifier, new classes, matched pairs, label/colour fixes (Plot4/5/6/7), R2019b fix in Plot4, settings from `pipelineSettings.m` |
+| `classifyInteraction.m` | Unchanged; now called through `pairInteractionType.m` |
+| `Diets/high_fiber_vmh.txt`, `Diets/Western_VMH.txt` | Replaced by the VMH tables used in the runs (`EX_*[u]` IDs) |
+| `README.md` | Rewritten to match the code (set-up, pinned versions, limitations) |
+
+**New**
+
+| File | What it does |
+|---|---|
+| `pipelineSettings.m` | Every shared setting, defined once (models, diets, thresholds, COBRApy options, file names) |
+| `pipelineModelNames.m` | The list of the 52 models |
+| `loadPipelineDiets.m` | Reads the two diet files |
+| `findMinimalSupplement.m` + `cobrapy_minimal_supplement.py` | The COBRApy rescue (MATLAB side + Python side) |
+| `pairInteractionType.m` | One classification rule for a pair and arm, used by every plot |
+| `interactionCategories.m` | Class names and colours |
+| `matchedPairs.m` | Pairs classifiable in every arm |
+| `readableSummary.m`, `writeColumnGuide.m`, `cellsToText.m` | CSV convention (blank = not applicable, yes/no, 0 = real) and the column guide |
+| `Validate_PreRun.m` | Checks to run before a full run |
+| `Analysis_MRM_Repertoire.m` | Reactions lost per arm, Jaccard between diet-specific MRMs |
+| `Diagnose_MinReactEmpty.m` | One-off diagnostic for empty MRMs |
+| `MinReact/minReact.m`, `MinReact/pFBALocal.m` | Fixed MinReact files (replace the ones in your MinReact folder) |
+| `cobratoolbox_patch/fluxVariability.m` | Fixed COBRA Toolbox FVA (replaces the toolbox file) |
+| `CHANGES.md`, this file, `LICENSE` | Change history, this overview, licence |
+
+**Removed**
+
+| File | Why |
+|---|---|
+| `Western_VMH.txt`, `high_fiber_vmh.txt` (repository root) | Duplicates; the diets are read from `Diets/` only |
+
 ---
 
 ## COBRA Toolbox: `fluxVariability.m`
@@ -79,7 +121,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 ## `Minimal_Reactomes.m`
 
 1. **Rescue (COBRApy):**
-   - The rescue uses COBRApy's standard `cobra.medium.minimal_medium` with `minimize_components=True` (fewest nutrients), as in the original plan. The original COBRApy helper closed `EX_biomass`, so every rescue failed; that is fixed.
+   - The rescue uses COBRApy's standard `cobra.medium.minimal_medium` with `minimize_components=True` (fewest nutrients), as in the original plan. The original repository version used the COBRA Toolbox `minimalMedium` at growth 0.05 with every exchange opened to -1000 (diet ignored, O2 and biomass included) and set the returned exchanges to -10.
    - New `findMinimalSupplement.m` (MATLAB side) and `cobrapy_minimal_supplement.py` (Python side). MATLAB R2019b can only load Python 3.7 or older in-process, and COBRApy 0.32 / gurobipy 13 need 3.10 or newer, so MATLAB runs the Python script as a separate process (model in a temporary `.mat`, result in a temporary `.json`). Reaction and metabolite IDs are passed unchanged (`EX_glc_D(e)`, `glc_D[e]`), so no ID mapping is needed.
    - Target: min(0.01 1/h, 95% of the maximum with all candidate exchanges open).
    - Only nutrients **beyond** the diet count: each diet amount is supplied by a helper reaction annotated as a sink, which `minimal_medium` does not count. The exchange itself carries only the extra uptake.
@@ -92,8 +134,8 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 3. **Supplement scope:** the supplement is used only to build the MRM. WT growth on the plain diet is still reported, and the MRM is flagged `Supplemented_PASS`.
 4. **Arms:**
    - **cut1 (strict):** cutoff 1.0, only the ATP maintenance reaction protected.
-   - **ext (eco):** cutoff 1.0, every `EX_` reaction and every reaction with a metabolite in `[e]`/`(e)` protected.
-   - **cut05:** optional (`runCut05` in `pipelineSettings.m`).
+   - **ext (eco):** cutoff 1.0 (was 0.5 in the original), every `EX_` reaction and every reaction with a metabolite in `[e]`/`(e)` protected.
+   - **cut05:** optional (`runCut05` in `pipelineSettings.m`, off by default; the original always ran it).
 5. **Shared classes:** pFBA classes are computed once per model and diet and shared by cut1 and ext.
 6. **WT never saved as MRM:** if MinReact fails or finds nothing, the arm gets a status (`MINREACT_FAILED`, `MINREACT_EMPTY`).
 7. **Saved alternatives:** every minimum-size alternative (`Jmin_<arm>`) and every viable candidate (`Jall_<arm>`) is saved in each `.mat`.
@@ -103,10 +145,10 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
    - WT and MRM internal reaction counts
    - number of alternatives
    - loopless fallback per arm
-9. **Wide CSV:** gets the status, mapping rate, internal counts and fallback per diet.
+9. **Wide CSV:** one row per model with every summary column per condition, named `<HF|WES|UNC>_<column>` (e.g. `HF_WTGrowth`).
 10. **Removed:** the step that re-applied the diet to saved MRMs, which had no effect.
 11. **Other:** the empty `catch` is replaced by a logged warning. There is a check that old COBRA 2 copies in MinReact subfolders don't shadow the toolbox. Also `rng(0)`.
-12. **Conditions:** High_Fiber, Western and Unconstrained (three conditions).
+12. **Conditions:** High_Fiber, Western and Unconstrained (three conditions; the original had the two diets only).
 
 ---
 
