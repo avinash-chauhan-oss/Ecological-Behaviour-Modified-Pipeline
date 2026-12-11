@@ -1,11 +1,14 @@
-% MINIMAL_REACTOMES (fixed 2026-11-29, updated 2026-12-03)
-% Compatible with MATLAB R2019b. Pure MATLAB + COBRA Toolbox + Gurobi (no Python).
+% MINIMAL_REACTOMES (fixed 2026-11-29, updated 2026-12-03, 2026-12-11)
+% Compatible with MATLAB R2019b. MATLAB + COBRA Toolbox + Gurobi; the wild-type
+% rescue (step 2) calls COBRApy's minimal_medium in Python (see findMinimalSupplement.m
+% and cobrapy_minimal_supplement.py; set-up in README.md).
 %
 % Pipeline per model-condition (High_Fiber, Western, Unconstrained):
 %   1) Apply plain diet and record plain-diet WTGrowth.
-%   2) If WTGrowth < 1e-6, find a minimal supplement in MATLAB (MILP: fewest
-%      extra exchange uptakes that restore growth; oxygen stays closed, biomass
-%      exchange keeps secretion open). Apply the supplement ONLY while building
+%   2) If WTGrowth < 1e-6, find a minimal supplement with COBRApy's
+%      minimal_medium (MILP: fewest extra exchange uptakes beyond the diet that
+%      restore growth; oxygen stays closed, biomass exchange keeps secretion
+%      open; drug compounds only if nothing else works). Apply the supplement ONLY while building
 %      the MRM; save plain WTGrowth (0), SupplementedGrowth, and the list of
 %      added nutrients separately (Pairwise can re-apply it, see
 %      APPLY_SUPPLEMENT_IN_PAIR there).
@@ -25,6 +28,13 @@
 %     to the minimum-size alternatives (Jmin_<arm>).
 %   - Minimal supplement: picked by actual extra uptake flux, intTol 1e-9,
 %     guards for an empty MILP result, warning when the MILP is not proven optimal.
+%
+% 2026-12-11:
+%   - The rescue uses COBRApy's cobra.medium.minimal_medium (minimize_components)
+%     instead of the MATLAB/Gurobi MILP find_minimal_supplement. MATLAB R2019b
+%     cannot load the Python that COBRApy 0.32 needs, so findMinimalSupplement.m
+%     runs cobrapy_minimal_supplement.py as a separate process. A COBRApy set-up
+%     check runs before the models (Python, cobra, gurobipy version, licence).
 
 OverallTimer = tic;
 
@@ -32,6 +42,12 @@ OverallTimer = tic;
 RUN_CUT05        = false; % Set true only if you want the separate 0.5 cutoff arm
 RESCUE_MIN_GROWTH = 0.01;  % Target growth (1/h) for the minimal-supplement rescue (capped at 95% of max)
 VIABILITY_TOL     = 1e-6;  % Same threshold for extinction and for 'WT grows on the plain diet'
+% COBRApy rescue (findMinimalSupplement.m -> cobrapy_minimal_supplement.py)
+COBRAPY_PYTHON    = '';        % '' = auto (env var COBRAPY_PYTHON, then %USERPROFILE%\miniconda3\envs\cobrapy\python.exe, then 'python')
+COBRAPY_SOLVER    = 'gurobi';  % gurobipy must match the MATLAB Gurobi major version (13)
+RESCUE_TIME_LIMIT = 300;       % seconds per minimal_medium MILP
+rescueOpts = struct('python', COBRAPY_PYTHON, 'solver', COBRAPY_SOLVER, ...
+    'timeLimit', RESCUE_TIME_LIMIT, 'tol', 1e-9, 'gurobiMajor', 13, 'verbose', true);
 rng(0);                    % Fixed seed (no random sampling is used, kept for reproducibility)
 
 base_dir   = pwd;
@@ -53,6 +69,15 @@ check_minreact_solver_override();
 
 changeCobraSolver('gurobi', 'LP', 0);
 changeCobraSolver('gurobi', 'MILP', 0);
+
+% Pre-flight check of the COBRApy rescue (fails now instead of hours into the run)
+[~, ~, cobrapyErr, cobrapyInfo] = findMinimalSupplement('selftest', [], rescueOpts);
+if ~isempty(cobrapyErr)
+    error(['COBRApy rescue is not set up: %s\nSee README.md (COBRApy set-up) or set ' ...
+        'COBRAPY_PYTHON at the top of this script.'], cobrapyErr);
+end
+fprintf('COBRApy rescue: Python %s, cobra %s, solver %s\n', cobrapyInfo.python, ...
+    cobrapyInfo.cobra, cobrapyInfo.solver);
 
 model_names = {
     'Acidaminococcus_fermentans_DSM_20731.mat'; 'Akkermansia_muciniphila_ATCC_BAA_835.mat';
@@ -225,7 +250,7 @@ parfor m = 1:nModels
         addedStr        = '';
         refGrowth       = WTgrowth_plain;
 
-        % 2. Rescue via a MATLAB minimal supplement if WT fails on plain diet
+        % 2. Rescue via COBRApy minimal_medium if WT fails on plain diet
         if WTgrowth_plain < VIABILITY_TOL
             if strcmpi(dietLabel, 'Unconstrained')
                 localResults(d, 1:nBaseCols) = {modelName, dietLabel, 0, NaN, false, '', WTRxns, ...
@@ -233,7 +258,7 @@ parfor m = 1:nModels
                 continue;
             end
 
-            [addedRxns, addedLbs, rescueErr] = find_minimal_supplement(plainModel, RESCUE_MIN_GROWTH);
+            [addedRxns, addedLbs, rescueErr] = findMinimalSupplement(plainModel, RESCUE_MIN_GROWTH, rescueOpts);
             rescueOK = isempty(rescueErr) && ~isempty(addedRxns);
             if isempty(rescueErr) && isempty(addedRxns)
                 rescueErr = 'NO_SUPPLEMENT_FOUND';
@@ -575,125 +600,8 @@ function check_minreact_solver_override()
     end
 end
 
-function [addedRxns, addedLbs, errMsg] = find_minimal_supplement(model, minGrowth)
-% Fewest extra exchange uptakes that let the model grow (MATLAB replacement of the
-% old COBRApy minimal_medium helper). Oxygen stays closed; the biomass exchange is
-% never used as a nutrient and keeps secretion open.
-%   addedRxns : exchange reactions whose uptake must be increased
-%   addedLbs  : new lower bounds (negative = uptake) for those reactions
-    addedRxns = {};
-    addedLbs  = [];
-    errMsg    = '';
-    try
-        rx     = model.rxns(:);
-        exMask = startsWith(rx, 'EX_');
-        o2Mask = ~cellfun(@isempty, regexpi(rx, '^EX_o2(\(|\[|_|$)'));
-        bioMask = contains(lower(rx), 'biomass') | ~cellfun(@isempty, regexpi(rx, '^EX_bio[0-9]+(\(|\[|_|$)'));
-        cand   = exMask & ~o2Mask & ~bioMask;
-
-        plainLb = model.lb;
-        bioIdx  = find(model.c ~= 0);
-        model.lb(bioMask & exMask) = 0;
-        model.ub(bioMask & exMask) = 1000;
-
-        % Step 1: how much growth is possible if every candidate can take up 10 (then 1000)
-        maxG = NaN;
-        for openVal = [10, 1000]
-            openModel = model;
-            openModel.lb(cand) = min(plainLb(cand), -openVal);
-            openModel.ub(cand) = max(openModel.ub(cand), 0);
-            sol = optimizeCbModel(openModel, 'max');
-            if ~isempty(sol) && sol.stat == 1 && sol.f >= 1e-6
-                maxG = sol.f;
-                break;
-            end
-        end
-        if isnan(maxG)
-            errMsg = 'Infeasible anaerobically even with all non-O2 exchanges open';
-            return;
-        end
-        targetG = min(minGrowth, 0.95 * maxG);
-
-        % Step 2: MILP, minimise the (weighted) number of exchanges whose uptake exceeds the diet
-        LP = buildOptProblemFromModel(openModel);
-        [m, n] = size(LP.A);
-        candIdx = find(cand & (openModel.lb < plainLb - 1e-12));
-        k = numel(candIdx);
-        if k == 0
-            errMsg = 'No candidate exchanges to supplement';
-            return;
-        end
-        U = plainLb(candIdx) - openModel.lb(candIdx);   % extra uptake allowed when y = 1
-
-        % v_j + U_j * y_j >= plainLb_j  (extra uptake only if y_j = 1)
-        Arow = sparse(1:k, candIdx, 1, k, n);
-        Ybin = sparse(1:k, 1:k, U, k, k);
-
-        MILP = struct();
-        MILP.A       = [LP.A, sparse(m, k); Arow, Ybin];
-        MILP.b       = [LP.b(:); plainLb(candIdx)];
-        MILP.csense  = [LP.csense(:); repmat('G', k, 1)];
-        MILP.lb      = [LP.lb(:); zeros(k, 1)];
-        MILP.ub      = [LP.ub(:); ones(k, 1)];
-        MILP.lb(bioIdx) = max(MILP.lb(bioIdx), targetG);
-        % [2026-12-03] Drug / xenobiotic compounds (metabolites used by an AGORA2
-        % 'Drug metabolism' reaction, e.g. 7-aminoclonazepam) cost 100 instead of 1,
-        % so they are chosen only when no set of physiological nutrients works.
-        w = ones(k, 1);
-        w(is_drug_exchange(openModel, candIdx)) = 100;
-        MILP.c       = [zeros(n, 1); w];
-        MILP.osense  = 1;   % minimise
-        MILP.vartype = [repmat('C', n, 1); repmat('B', k, 1)];
-        MILP.x0      = [];
-
-        % intTol 1e-9: with the default 1e-5 a binary at ~1e-5 could allow
-        % 1e-4..1e-2 of uptake that the y variables do not report
-        solM = solveCobraMILP(MILP, 'timeLimit', 300, 'printLevel', 0, 'intTol', 1e-9);
-        if isempty(solM) || ~isfield(solM, 'stat') || ~(solM.stat == 1 || solM.stat == 3) ...
-                || ~isfield(solM, 'full') || isempty(solM.full)
-            statVal = NaN;
-            if ~isempty(solM) && isfield(solM, 'stat'), statVal = solM.stat; end
-            errMsg = sprintf('MINIMAL_SUPPLEMENT_MILP_STAT_%g', statVal);
-            return;
-        end
-        if solM.stat == 3
-            warning('minSupp:NotProven', 'Supplement MILP stopped early (stat 3); the supplement may not be minimal.');
-        end
-
-        % Pick by the actual extra uptake flux (not by y): never drops a trace
-        % nutrient the solution uses, never adds one it does not use
-        v = solM.full(1:n);
-        pick = v(candIdx) < plainLb(candIdx) - 1e-9;
-        sel  = candIdx(pick);
-        addedRxns = rx(sel);
-        addedLbs  = min(plainLb(sel), -max(1.10 * abs(v(sel)), 0.1));
-    catch ME
-        errMsg = ['MINIMAL_SUPPLEMENT_ERROR: ' ME.message];
-        addedRxns = {};
-        addedLbs  = [];
-    end
-end
-
-function tf = is_drug_exchange(model, exIdx)
-% True for exchanges whose metabolite (any compartment) takes part in a reaction of
-% the 'Drug metabolism' subsystem. Models without subSystems: all false.
-    tf = false(numel(exIdx), 1);
-    if ~isfield(model, 'subSystems'), return; end
-    ss = model.subSystems(:);
-    for i = 1:numel(ss)
-        while iscell(ss{i}) && ~isempty(ss{i}), ss{i} = ss{i}{1}; end
-        if ~ischar(ss{i}), ss{i} = ''; end
-    end
-    drugRxn = strcmpi(strtrim(ss), 'Drug metabolism');
-    if ~any(drugRxn), return; end
-    metBase  = regexprep(model.mets, '\[[^\]]*\]$|\([^\)]*\)$', '');
-    drugMets = unique(metBase(any(model.S(:, drugRxn) ~= 0, 2)));
-    drugMets = setdiff(drugMets, {'h', 'h2o', 'nad', 'nadh', 'nadp', 'nadph', 'nh4', 'co2', 'o2', 'pi', 'atp', 'adp'});
-    for j = 1:numel(exIdx)
-        exMets = metBase(model.S(:, exIdx(j)) ~= 0);
-        tf(j) = any(ismember(exMets, drugMets));
-    end
-end
+% find_minimal_supplement / is_drug_exchange moved to findMinimalSupplement.m
+% (2026-12-11, COBRApy minimal_medium rescue).
 
 function [isExch, isTransp] = classify_interface_rxns(model)
 % Exchange = starts with EX_; transporter = any metabolite in the extracellular

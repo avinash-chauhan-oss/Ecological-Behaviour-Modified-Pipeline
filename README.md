@@ -10,7 +10,12 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`), refuses ambiguous lowercase name collisions, and reports the diet mapping rate per model.
 
 ### 2. Minimal Reactome Extraction (`Minimal_Reactomes.m`)
-- **Wild-Type Rescue:** if WT growth on the plain diet is below 1e-6 (the same threshold used for extinction), a minimal supplement is found in MATLAB (a MILP that adds the fewest extra exchange uptakes needed to reach min(0.01 1/h, 95% of the maximum), oxygen closed, biomass exchange never used as a nutrient). This replaces the COBRApy `minimal_medium` step of the original plan: it solves the same minimum-cardinality problem without a Python dependency, and only adds what the diet does not already supply. Nutrients are selected by their actual extra uptake flux (> 1e-9 beyond the diet), with the MILP integer tolerance at 1e-9, so trace cofactors are never dropped. The supplement is used only to build the MRM; WT growth on the plain diet is still reported as 0 and the MRM is flagged `Supplemented`.
+- **Wild-Type Rescue (COBRApy):** if WT growth on the plain diet is below 1e-6 (the same threshold used for extinction), a minimal supplement is found with COBRApy's standard `cobra.medium.minimal_medium` (`minimize_components=True`, a MILP for the fewest nutrients) at min(0.01 1/h, 95% of the maximum). `findMinimalSupplement.m` sends the diet-applied model to `cobrapy_minimal_supplement.py`, which runs in a separate Python process (MATLAB R2019b can only load Python 3.7 or older, and COBRApy 0.32 / gurobipy 13 need Python 3.10 or newer). Rules:
+  - diet uptake is free: each diet amount is supplied by a helper reaction that `minimal_medium` does not count, so only nutrients taken up **beyond** the diet count;
+  - oxygen stays closed; the biomass exchange is never a nutrient and its secretion stays open;
+  - drug compounds (metabolites of an AGORA2 'Drug metabolism' reaction) are offered only if no supplement without them exists;
+  - solver tolerances 1e-9 (integrality, feasibility), so trace nutrients are reported; the result is checked on the original model before it is used.
+  The supplement is used only to build the MRM; WT growth on the plain diet is still reported as 0 and the MRM is flagged `Supplemented`.
 - **Biomass exchange:** in every condition its uptake is closed (lb = 0) and its secretion stays open (ub = 1000). Closing it in both directions would make growth infeasible, because biomass would have nowhere to go.
 - **Model categories:**
   - **WT:** the unmodified AGORA2 model.
@@ -45,7 +50,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 - The Unconstrained condition is a reference condition: it is computed but not plotted.
 
 ### 5. Validation and analysis
-- `Validate_PreRun.m`: run before a full rerun; fails loudly on diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation and status checks.
+- `Validate_PreRun.m`: run before a full rerun; fails loudly on diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation, status and COBRApy rescue checks (check 8 runs the rescue on every model/diet that cannot grow on the plain diet and writes `Validate_Rescue.csv`).
 - `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (strict vs eco), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
 
 ## Hypothesis
@@ -61,17 +66,32 @@ Run the scripts in order using MATLAB R2019b+ with the COBRA Toolbox and Gurobi:
 3. `Pairwise_Community.m`
 4. `Plot1.m` through `Plot7.m` and `Analysis_MRM_Repertoire.m` (require the outputs of steps 2–3)
 
+Before the first run, set up COBRApy once (see **COBRApy set-up** below). `Minimal_Reactomes.m` checks it before it starts and stops with a clear message if Python, COBRApy, gurobipy or the Gurobi licence is not found.
+
 Add the MinReact folder with `addpath` (not `genpath`): its `sparseLP` and `fastFVA` subfolders are old COBRA 2 copies that shadow COBRA Toolbox 3.
 
 Files outside this folder:
 - `MinReact/minReact.m`, `MinReact/pFBALocal.m`: copy over the files in your RamanLab MinReact folder.
 - `cobratoolbox_patch/fluxVariability.m`: **replaces** COBRA Toolbox's `src/analysis/FVA/fluxVariability.m` on purpose (stat-3 incumbents are used with a warning instead of aborting, `addCOBRAConstraints` restored, objective flux clipping). `fastFVA.m` is not part of this repository and is not called by the pipeline.
 
+## COBRApy set-up (once)
+In the Anaconda/Miniconda Prompt:
+```
+conda create -n cobrapy python=3.11 -y
+conda activate cobrapy
+pip install cobra==0.32.1 gurobipy==13.0.2 scipy
+python cobrapy_minimal_supplement.py --selftest gurobi 13
+```
+The last line (run in the pipeline folder) must print `"selftest": "OK"`. It solves a problem larger than the size-limited licence bundled with pip, so it also confirms that gurobipy uses your full Gurobi licence (the same `gurobi.lic` as MATLAB; set `GRB_LICENSE_FILE` if it is not in a default location).
+
+The scripts find Python in this order: `COBRAPY_PYTHON` at the top of `Minimal_Reactomes.m`, the environment variable `COBRAPY_PYTHON`, `%USERPROFILE%\miniconda3\envs\cobrapy\python.exe`, `%USERPROFILE%\anaconda3\envs\cobrapy\python.exe`, then `python` on the PATH. Keep `findMinimalSupplement.m` and `cobrapy_minimal_supplement.py` in the same folder as the pipeline scripts.
+
 ## Requirements (pinned versions)
 - MATLAB R2019b
 - Gurobi Optimizer 13.0.2 (build v13.0.2rc1, win64), MATLAB interface in `C:\gurobi1302\win64\matlab`
 - COBRA Toolbox: opencobra/cobratoolbox commit `a02e4a0` (May 2026), with the local `fluxVariability.m` patch (stat 3 handling on the initial solve and per reaction, bound clipping) and the `initCobraToolbox.m` git-check bypass
 - MinReact: RamanLab/MinReact commit `138dfb2`, with the modified `minReact.m` and `pFBALocal.m` from this repository
+- Rescue only: Python 3.11 (conda env `cobrapy`), COBRApy 0.32.1, gurobipy 13.0.2 (must match the Gurobi major version used by MATLAB), scipy
 
 ## Author
 **Avinash Chauhan**

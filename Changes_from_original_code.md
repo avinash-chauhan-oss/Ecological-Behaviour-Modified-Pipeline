@@ -78,11 +78,16 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 
 ## `Minimal_Reactomes.m`
 
-1. **Rescue:**
-   - The COBRApy `minimal_medium` step is replaced by a MATLAB/Gurobi MILP, `find_minimal_supplement`. It finds the fewest extra exchange uptakes that reach min(0.01 1/h, 95% of the maximum) on top of the diet.
-   - O2 stays closed, and the biomass exchange is never used as a nutrient.
-   - Drug compounds (metabolites of an AGORA2 'Drug metabolism' reaction) cost 100 instead of 1 in the MILP, so they are picked only when no set of physiological nutrients works.
-   - Nutrients are picked by their actual extra uptake flux (> 1e-9 beyond the diet). The MILP integer tolerance is 1e-9, the time limit is 300 s, and there is a warning if it stops early.
+1. **Rescue (COBRApy):**
+   - The rescue uses COBRApy's standard `cobra.medium.minimal_medium` with `minimize_components=True` (fewest nutrients), as in the original plan. The original COBRApy helper closed `EX_biomass`, so every rescue failed; that is fixed.
+   - New `findMinimalSupplement.m` (MATLAB side) and `cobrapy_minimal_supplement.py` (Python side). MATLAB R2019b can only load Python 3.7 or older in-process, and COBRApy 0.32 / gurobipy 13 need 3.10 or newer, so MATLAB runs the Python script as a separate process (model in a temporary `.mat`, result in a temporary `.json`). Reaction and metabolite IDs are passed unchanged (`EX_glc_D(e)`, `glc_D[e]`), so no ID mapping is needed.
+   - Target: min(0.01 1/h, 95% of the maximum with all candidate exchanges open).
+   - Only nutrients **beyond** the diet count: each diet amount is supplied by a helper reaction annotated as a sink, which `minimal_medium` does not count. The exchange itself carries only the extra uptake.
+   - O2 stays closed, and the biomass exchange is never used as a nutrient (its secretion stays open).
+   - Drug compounds (metabolites of an AGORA2 'Drug metabolism' reaction) are offered only if no supplement without them exists. `minimal_medium` has no weights, so this replaces the old cost of 100.
+   - Tolerances 1e-9 (integrality, feasibility), time limit 300 s per MILP. If `minimal_medium` returns no result, it is retried once at 1e-7 (its re-solve check is sensitive to rounding).
+   - New lower bound per nutrient: 1.1 x (diet + extra uptake), at least 0.1. The result is checked on the original model in Python and again in MATLAB before it is used.
+   - `Minimal_Reactomes.m` runs a COBRApy self-test before the models (Python, COBRApy, gurobipy matching Gurobi 13, full licence) and stops with a clear message if it fails. Settings: `COBRAPY_PYTHON`, `COBRAPY_SOLVER`, `RESCUE_TIME_LIMIT`.
 2. **Viability threshold:** 1e-6 is used both for "WT grows on the diet" and for extinction.
 3. **Supplement scope:** the supplement is used only to build the MRM. WT growth on the plain diet is still reported, and the MRM is flagged `Supplemented_PASS`.
 4. **Arms:**
@@ -152,27 +157,30 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
   - csense and IEX bounds after joining, biomass import
   - merge preservation (joint vs monoculture growth), statuses
   - models with coupling fields, always testing one pair of them
+  - the COBRApy rescue (check 8): set-up self-test, then the rescue on every model/diet that can't grow on the plain diet (`Validate_Rescue.csv`)
 
   It skips an old-format summary CSV and writes `Validate_PreRun_failures.txt`.
 - **`Analysis_MRM_Repertoire.m`:** exchange, transport and internal reactions deleted per organism, diet and arm, plus the Jaccard similarity between diet-specific MRMs.
 - **`pipelineModelNames.m`:** explicit list of the 52 models.
 - **`matchedPairs.m`:** pairs classifiable in every arm.
 - **`Diagnose_MinReactEmpty.m`:** diagnostic for models with no minimal reactome.
+- **`findMinimalSupplement.m`** and **`cobrapy_minimal_supplement.py`:** the COBRApy rescue (see `Minimal_Reactomes.m` above).
 
 ## README
 
 Updated to match the code:
 - three conditions
-- MATLAB rescue
+- COBRApy rescue and its one-time set-up (conda env `cobrapy`)
 - biomass secretion open
 - coupling off, listed as a limitation
 - the `fluxVariability.m` replacement
 - the new classes and fallback columns
 - `addpath` (not `genpath`) for MinReact
-- pinned versions (MATLAB R2019b, Gurobi 13.0.2, COBRA Toolbox, MinReact)
+- pinned versions (MATLAB R2019b, Gurobi 13.0.2, COBRA Toolbox, MinReact, Python 3.11, COBRApy 0.32.1, gurobipy 13.0.2)
 
 ## Known limitations
 
 - Coupling constraints are not used in pairs.
-- The rescue MILP can still pick a drug compound if no physiological set works. Check `AddedNutrients`.
+- The rescue can still pick a drug compound if no physiological set works (warning `minSupp:Drug`). Check `AddedNutrients`.
+- `minimal_medium` returns one of several equally small supplements. For 5 of the 9 rescued cases it picks a different single nutrient than the old MATLAB MILP (e.g. `EX_succ` instead of `EX_alaasp` for Akkermansia on High_Fiber); the number of nutrients is the same in all 9.
 - MRMs aren't unique. All alternatives are saved, but the pairs use the first one.

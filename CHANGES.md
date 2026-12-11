@@ -1,3 +1,49 @@
+# Changes 2026-12-11: rescue with COBRApy
+
+The wild-type rescue now uses COBRApy's `cobra.medium.minimal_medium`
+(`minimize_components=True`) instead of the MATLAB/Gurobi MILP `find_minimal_supplement`.
+The rest of the pipeline is unchanged (MATLAB + COBRA Toolbox + Gurobi).
+
+### New: `cobrapy_minimal_supplement.py`
+- Builds a COBRApy model from the diet-applied MATLAB model (IDs unchanged) and calls
+  `minimal_medium`. Diet uptake is supplied by helper reactions annotated as sinks, which
+  `minimal_medium` does not count, so only nutrients beyond the diet count.
+- Same rules as before: target min(0.01, 95% of max), O2 closed, biomass never a nutrient
+  (secretion open), drug compounds only if nothing else works (first pass without them),
+  tolerances 1e-9, time limit 300 s, one retry at 1e-7 if `minimal_medium` returns None.
+- Checks the supplement on the original model and returns new lower bounds as JSON.
+- `--selftest [solver] [gurobi major]` prints versions, checks gurobipy 13 and solves a
+  MILP too large for the pip size-limited licence.
+
+### New: `findMinimalSupplement.m`
+- MATLAB side: builds the candidate and drug masks (code moved from `Minimal_Reactomes.m`),
+  writes a temporary `.mat`, runs the Python script as a separate process (MATLAB R2019b
+  supports only Python <= 3.7 in-process; COBRApy 0.32 and gurobipy 13 need >= 3.10), reads
+  the JSON and returns `[addedRxns, addedLbs, errMsg, info]` (same first three outputs as the
+  old local function). `findMinimalSupplement('selftest', [], opts)` runs the set-up check.
+
+### `Minimal_Reactomes.m`
+- Calls `findMinimalSupplement` instead of the local `find_minimal_supplement`; the local
+  functions `find_minimal_supplement` and `is_drug_exchange` are removed.
+- New settings `COBRAPY_PYTHON`, `COBRAPY_SOLVER`, `RESCUE_TIME_LIMIT`.
+- Runs the COBRApy self-test before the models and stops with a clear message if it fails.
+- Header comment no longer says "no Python".
+
+### `Validate_PreRun.m`
+- New check 8: COBRApy self-test, then the rescue on every model/diet that cannot grow on
+  the plain diet; results in `Validate_Rescue.csv`.
+
+### Docs
+- `README.md`: COBRApy rescue, one-time set-up (conda env `cobrapy`), pinned Python
+  versions. `Changes_from_original_code.md` updated.
+
+### Test
+- The Python helper reproduced all 9 rescued cases of the 2026-12-04 run (same number of
+  nutrients in all 9, the same nutrients in 4; the other 5 are equally small alternatives. Run with GLPK here; your PC uses Gurobi).
+  `findMinimalSupplement.m` was run end-to-end in GNU Octave; it was not run in MATLAB here.
+
+---
+
 # Changes 2026-12-03
 
 Applied on top of the 2026-11-29 fixes below. All files were parse-checked only;
@@ -173,7 +219,7 @@ Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, impos
 | WT / MRM-strict / MRM-eco categories | Already present (cut1 / ext); eco definition changed to "any metabolite in [e]" |
 | Report internal reaction counts | Applied |
 | Rescue only if WT < 1e-6, same threshold | Applied (`VIABILITY_TOL`) |
-| Minimal medium at 0.01 1/h, union with diet, O2 closed, mark supplemented | Applied in MATLAB instead of COBRApy, at your request |
+| Minimal medium at 0.01 1/h, union with diet, O2 closed, mark supplemented | Applied with COBRApy `minimal_medium` (2026-12-11; a MATLAB MILP was used before that) |
 | Remove initCobraToolbox / ibm_cplex from minReact | Already present in your copy; the remaining changeCobraSolver is now removed too |
 | Remove empty catches | Applied (the one left) |
 | Never save WT as MRM; MINREACT_FAILED status | Already present |

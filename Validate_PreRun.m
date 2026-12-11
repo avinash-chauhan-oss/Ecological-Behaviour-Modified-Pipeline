@@ -10,12 +10,20 @@
 %   6. Merge preservation: organism 1 alone in the joint model == its monoculture
 %      growth (relative tolerance 1e-6), and the same for organism 2
 %   7. Status accounting in the output CSVs, if they already exist
+%   8. COBRApy rescue (2026-12-11): Python, cobra and gurobipy found, gurobipy
+%      matches Gurobi 13 and the full licence is used (self-test), then every
+%      model/diet that cannot grow on the plain diet is rescued with
+%      findMinimalSupplement and grows with the supplement
 %
 % Uses the same model list, diets and applyDiet as the pipeline.
 
 N_PAIRS_TO_TEST = Inf;    % set e.g. 100 for a quick check; Inf = all 1,326 pairs
 MIN_MAP_RATE    = 0.05;   % warn if fewer than 5% of diet entries map to a model
 REL_TOL         = 1e-6;   % merge preservation tolerance
+RUN_RESCUE_TEST = true;   % check 8: run the COBRApy rescue on every non-growing model/diet
+% Same COBRApy settings as Minimal_Reactomes.m
+rescueOpts = struct('python', '', 'solver', 'gurobi', 'timeLimit', 300, 'tol', 1e-9, ...
+    'gurobiMajor', 13, 'verbose', true);
 
 base_dir = pwd;
 diet_dir = fullfile(base_dir, 'Diets');
@@ -183,6 +191,52 @@ pf = pairFail(~cellfun(@isempty, pairFail));
 failures = [failures, pf(:)'];
 fprintf('%d of %d pairs failed checks 3-6\n', numel(pf), nP);
 
+%% Check 8: COBRApy rescue
+fprintf('\n== Check 8: COBRApy rescue ==\n');
+[~, ~, cpErr, cpInfo] = findMinimalSupplement('selftest', [], rescueOpts);
+if ~isempty(cpErr)
+    failures{end+1} = ['COBRApy set-up: ' cpErr];
+else
+    fprintf('Python %s (%s), cobra %s, solver %s', cpInfo.python, cpInfo.executable, cpInfo.cobra, cpInfo.solver);
+    if isfield(cpInfo, 'gurobipy'), fprintf(', gurobipy %s', cpInfo.gurobipy); end
+    fprintf('\n');
+    if RUN_RESCUE_TEST
+        rescueRows = {};
+        for m = 1:nModels
+            [~, mName] = fileparts(model_names{m});
+            for d = 1:nDiets
+                if isempty(DietTables{d}) || ~(monoGrowth(m, d) < 1e-6), continue; end
+                md = applyDiet(models{m}, DietTables{d}, '(e)', dietLabels{d});
+                [aR, aL, rErr, rInfo] = findMinimalSupplement(md, 0.01, rescueOpts);
+                g = NaN;
+                if isempty(rErr)
+                    for k = 1:numel(aR)
+                        md.lb(strcmp(md.rxns, aR{k})) = aL(k);
+                    end
+                    s = optimizeCbModel(md, 'max');
+                    g = 0; if s.stat == 1, g = s.f; end
+                    if g < 1e-6
+                        rErr = 'model does not grow with the supplement';
+                    end
+                end
+                if ~isempty(rErr)
+                    failures{end+1} = sprintf('%s/%s rescue: %s', mName, dietLabels{d}, rErr); %#ok<SAGROW>
+                end
+                pairs = strcat(aR(:), ':', arrayfun(@(x) sprintf('%.4g', x), aL(:), 'UniformOutput', false));
+                rescueRows(end+1, :) = {mName, dietLabels{d}, strjoin(pairs', ';'), g, ...
+                    local_iif(isempty(rErr), 'OK', rErr)}; %#ok<SAGROW>
+            end
+        end
+        if ~isempty(rescueRows)
+            RT = cell2table(rescueRows, 'VariableNames', {'Model', 'Diet', 'AddedNutrients', 'SupplementedGrowth', 'Status'});
+            writetable(RT, fullfile(base_dir, 'Validate_Rescue.csv'));
+            fprintf('%d rescue case(s) written to Validate_Rescue.csv\n', size(RT, 1));
+        else
+            fprintf('No model/diet needs a rescue.\n');
+        end
+    end
+end
+
 %% Check 7: status accounting in existing outputs
 fprintf('\n== Check 7: status accounting ==\n');
 sumFile  = fullfile(base_dir, 'minReactModels', 'minReactModels_Summary.csv');
@@ -231,6 +285,10 @@ end
 fprintf('\nAll pre-run checks passed.\n');
 
 %% Local functions
+function out = local_iif(cond, a, b)
+    if cond, out = a; else, out = b; end
+end
+
 function model = load_cobra_model(path)
     S = load(path);
     fn = fieldnames(S);
