@@ -6,7 +6,10 @@ function [mask, nFailed] = matchedPairs(T, arms, diet, th)
 %
 %   [mask, nFailed] = matchedPairs(T, arms, diet, th)
 
-if nargin < 4 || isempty(th), th = 0.1; end
+if nargin < 4 || isempty(th)
+    S = pipelineSettings();
+    th = S.alphaThreshold;
+end
 nP = height(T);
 okAll = true(nP, 1);
 nFailed = zeros(1, numel(arms));

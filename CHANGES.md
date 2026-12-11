@@ -1,3 +1,32 @@
+# Changes 2026-12-11 (4): one set of settings and conventions for every script
+
+No result changes: every threshold keeps its value; only where it is defined moved.
+
+- New `pipelineSettings.m`: models, diet files and condition names, `runCut05`, thresholds
+  (viability 1e-6, pair floor 0.001, low-growth floor 1e-6, FVA fraction 0.9999, alpha
+  threshold 0.1, minReact tolerance 1e-8, rescue target 0.01), COBRApy options (Python path
+  included) and output names. Used by Minimal_Reactomes, Pairwise_Community,
+  Validate_PreRun, Analysis_MRM_Repertoire, Plot1-7, calcAlpha, pairInteractionType,
+  matchedPairs and interactionCategories. Before: `RUN_CUT05 = false; % must match` in ten
+  files, the 52-model list copied into Pairwise and Validate, COBRApy options copied into
+  Validate, 1e-6 / 0.001 / 0.1 typed as literals in many places.
+- New `loadPipelineDiets.m`: the diet reader that was copied in Minimal_Reactomes,
+  Pairwise_Community and Validate_PreRun.
+- New `cellsToText.m`: one CSV writer convention (blank = not applicable, yes/no, 0 = real),
+  now also used by Validate_Rescue.csv, MRM_RepertoireLoss.csv and MRM_DietJaccard.csv
+  (they wrote NaN before). Pairwise's own copy was removed.
+- `minReactModels_WideSummary.csv`: columns are now the long-file names with a condition
+  prefix (`HF_WTGrowth`, `HF_SupplementedGrowth`, `HF_WasSupplemented`,
+  `HF_MRM_cut1_Growth`, ...) instead of a second naming scheme (`HF_WT_Growth`,
+  `HF_Supp_Growth`, `HF_Was_Supp`, `HF_MRM_cut1`, ...). It now also carries the columns it
+  left out before (diet mapping counts, NGAM, alternatives). The column guide has one row
+  for it instead of twelve.
+- `Analysis_MRM_Repertoire.m`: arms named `cut1` / `ext` / `cut05` (was `strict` / `eco` /
+  `strict05`), as in every other file.
+- `Pairwise_Community.m`: status `Missing_MRM_File` renamed `MISSING_MRM_FILE` (the other
+  pair statuses are upper case; it never occurred in the runs).
+- Docs updated.
+
 # Changes 2026-12-11 (3): readable community CSV
 
 - `Pairwise_Community.m`: `Community_Results_Wide_52Models.csv` uses blank instead of NaN

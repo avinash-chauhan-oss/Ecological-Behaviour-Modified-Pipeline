@@ -10,10 +10,10 @@ function C = readableSummary(T)
 %       * diet-mapping columns in the Unconstrained condition (no diet file)
 %       * Ext_Protected_OK when there is no eco MRM to check
 %   - yes / no for every flag column (WasSupplemented, Ext_Protected_OK,
-%     LooplessFallback_*, and the wide-file equivalents)
+%     LooplessFallback_*)
 %   - 0 is always a real value (e.g. WTGrowth 0 = no growth on the plain diet)
 % Works for minReactModels_Summary.csv (long) and minReactModels_WideSummary.csv
-% (wide, columns prefixed HF_ / WES_ / UNC_). The meaning of every column is in
+% (wide: the same columns, prefixed HF_ / WES_ / UNC_). The meaning of every column is in
 % minReactModels_ColumnGuide.csv (writeColumnGuide.m).
 %
 % INPUT  T - table as built in Minimal_Reactomes.m
@@ -40,7 +40,7 @@ for j = 1:numel(names)
             out{i} = '';
         elseif is_diet_col(base) && is_unconstrained(T, pfx, i)
             out{i} = '';
-        elseif any(strcmp(base, {'Ext_Protected_OK', 'Ext_Prot_OK'})) && ~has_ext_mrm(T, pfx, i)
+        elseif strcmp(base, 'Ext_Protected_OK') && ~has_ext_mrm(T, pfx, i)
             out{i} = '';   % no eco MRM, nothing to check
         end
     end
@@ -55,12 +55,16 @@ function [pfx, base] = split_prefix(name)
 end
 
 function tf = is_flag(base)
-    tf = any(strcmp(base, {'WasSupplemented', 'Was_Supp', 'Ext_Protected_OK', 'Ext_Prot_OK'})) ...
-        || startsWith(base, 'LooplessFallback_');
+    tf = any(strcmp(base, {'WasSupplemented', 'Ext_Protected_OK'})) || startsWith(base, 'LooplessFallback_');
+end
+
+function col = col_name(pfx, base)
+% Wide-file columns are <prefix>_<long column name>
+    if isempty(pfx), col = base; else, col = [pfx '_' base]; end
 end
 
 function tf = is_supp_col(base)
-    tf = any(strcmp(base, {'SupplementedGrowth', 'Supp_Growth', 'AddedNutrients'}));
+    tf = any(strcmp(base, {'SupplementedGrowth', 'AddedNutrients'}));
 end
 
 function tf = is_diet_col(base)
@@ -76,7 +80,7 @@ function arm = arm_of(base)
 end
 
 function s = status_of(T, pfx, arm, i)
-    if isempty(pfx), col = ['Status_' arm]; else, col = [pfx '_Status_' arm]; end
+    col = col_name(pfx, ['Status_' arm]);
     s = '';
     if ismember(col, T.Properties.VariableNames)
         v = T.(col);
@@ -91,7 +95,7 @@ function tf = arm_was_run(T, pfx, arm, i)
 end
 
 function tf = was_supplemented(T, pfx, i)
-    if isempty(pfx), col = 'WasSupplemented'; else, col = [pfx '_Was_Supp']; end
+    col = col_name(pfx, 'WasSupplemented');
     tf = false;
     if ismember(col, T.Properties.VariableNames)
         x = cell_value(T.(col), i);
@@ -101,7 +105,7 @@ function tf = was_supplemented(T, pfx, i)
 end
 
 function tf = has_ext_mrm(T, pfx, i)
-    if isempty(pfx), col = 'MRM_ext_Rxns'; else, col = [pfx '_Rxns_ext']; end
+    col = col_name(pfx, 'MRM_ext_Rxns');
     tf = true;
     if ismember(col, T.Properties.VariableNames)
         x = cell_value(T.(col), i);

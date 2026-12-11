@@ -41,18 +41,7 @@ G = {
 'LooplessFallback_cut1', 'Did pFBALocal rerun a loopless FVA as plain FVA (loopless FVA infeasible) in the strict arm?', 'yes / no', 'arm not run'
 'LooplessFallback_ext', 'Same for the eco arm (shares the strict arm classes)', 'yes / no', 'arm not run'
 'LooplessFallback_cut05', 'Same for the cut05 arm', 'yes / no', 'arm not run'
-'(Wide file) HF_ / WES_ / UNC_ prefix', 'minReactModels_WideSummary.csv has one row per model; each column is prefixed with the condition', 'HF = High_Fiber, WES = Western, UNC = Unconstrained', ''
-'(Wide) <prefix>_WT_Growth', '= WTGrowth', '1/h', 'see WTGrowth'
-'(Wide) <prefix>_Supp_Growth', '= SupplementedGrowth', '1/h', 'see SupplementedGrowth'
-'(Wide) <prefix>_Was_Supp', '= WasSupplemented', 'yes / no', 'see WasSupplemented'
-'(Wide) <prefix>_WT_Rxns', '= WTRxns', 'count', ''
-'(Wide) <prefix>_MRM_cut1 / _Rxns_cut1 / _Status_cut1', '= MRM_cut1_Growth / MRM_cut1_Rxns / Status_cut1', '', 'see long columns'
-'(Wide) <prefix>_MRM_ext / _Rxns_ext / _Status_ext', '= MRM_ext_Growth / MRM_ext_Rxns / Status_ext', '', 'see long columns'
-'(Wide) <prefix>_Ext_Prot_OK', '= Ext_Protected_OK', 'yes / no', 'see Ext_Protected_OK'
-'(Wide) <prefix>_DietMapRate', '= DietMapRate', 'fraction 0-1', 'see DietMapRate'
-'(Wide) <prefix>_WT_IntRxns / _IntRxns_cut1 / _IntRxns_ext', '= WT_InternalRxns / MRM_cut1_InternalRxns / MRM_ext_InternalRxns', 'count', 'see long columns'
-'(Wide) <prefix>_LooplessFallback_cut1 / _ext', '= LooplessFallback_cut1 / _ext', 'yes / no', 'see long columns'
-'(Wide) <prefix>_MRM_cut05 ... _cut05', 'cut05 columns, only when RUN_CUT05 = true', '', 'see long columns'
+'(Wide file) <HF|WES|UNC>_<column>', 'minReactModels_WideSummary.csv has one row per model and every column above (except Model and Diet) once per condition, with the same name and a condition prefix, e.g. HF_WTGrowth, WES_Status_ext', 'HF = High_Fiber, WES = Western, UNC = Unconstrained; cut05 columns only when RUN_CUT05 = true', 'as for the column without prefix'
 };
 T = cell2table(G, 'VariableNames', {'Column', 'Meaning', 'Values_or_units', 'Blank_means'});
 writetable(T, outFile);

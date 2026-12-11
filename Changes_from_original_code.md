@@ -87,13 +87,13 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
    - Drug compounds (metabolites of an AGORA2 'Drug metabolism' reaction) are offered only if no supplement without them exists. `minimal_medium` has no weights, so this replaces the old cost of 100.
    - Tolerances 1e-9 (integrality, feasibility), time limit 300 s per MILP. If `minimal_medium` returns no result, it is retried once at 1e-7 (its re-solve check is sensitive to rounding).
    - New lower bound per nutrient: 1.1 x (diet + extra uptake), at least 0.1. The result is checked on the original model in Python and again in MATLAB before it is used.
-   - `Minimal_Reactomes.m` runs a COBRApy self-test before the models (Python, COBRApy, gurobipy matching Gurobi 13, full licence) and stops with a clear message if it fails. Settings: `COBRAPY_PYTHON`, `COBRAPY_SOLVER`, `RESCUE_TIME_LIMIT`.
+   - `Minimal_Reactomes.m` runs a COBRApy self-test before the models (Python, COBRApy, gurobipy matching Gurobi 13, full licence) and stops with a clear message if it fails. Settings: `S.rescue` in `pipelineSettings.m` (Python path, solver, time limit).
 2. **Viability threshold:** 1e-6 is used both for "WT grows on the diet" and for extinction.
 3. **Supplement scope:** the supplement is used only to build the MRM. WT growth on the plain diet is still reported, and the MRM is flagged `Supplemented_PASS`.
 4. **Arms:**
    - **cut1 (strict):** cutoff 1.0, only the ATP maintenance reaction protected.
    - **ext (eco):** cutoff 1.0, every `EX_` reaction and every reaction with a metabolite in `[e]`/`(e)` protected.
-   - **cut05:** optional (`RUN_CUT05`).
+   - **cut05:** optional (`runCut05` in `pipelineSettings.m`).
 5. **Shared classes:** pFBA classes are computed once per model and diet and shared by cut1 and ext.
 6. **WT never saved as MRM:** if MinReact fails or finds nothing, the arm gets a status (`MINREACT_FAILED`, `MINREACT_EMPTY`).
 7. **Saved alternatives:** every minimum-size alternative (`Jmin_<arm>`) and every viable candidate (`Jall_<arm>`) is saved in each `.mat`.
@@ -166,6 +166,9 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 - **`Diagnose_MinReactEmpty.m`:** diagnostic for models with no minimal reactome.
 - **`readableSummary.m`** and **`writeColumnGuide.m`:** summary CSVs use blank for not applicable and yes/no for flags; `minReactModels_ColumnGuide.csv` explains every column.
 - **`findMinimalSupplement.m`** and **`cobrapy_minimal_supplement.py`:** the COBRApy rescue (see `Minimal_Reactomes.m` above).
+- **`pipelineSettings.m`:** every shared setting defined once (models, diet files and names, `runCut05`, thresholds, COBRApy options, output names). Before, each script had its own copy (the 52-model list three times, the diet reader three times, `RUN_CUT05` in ten files).
+- **`loadPipelineDiets.m`:** the one diet reader (`EX_*[u]` -> `EX_*(e)`, `EX_H2` / `EX_glc` renames).
+- **`cellsToText.m`:** the one CSV convention (blank = not applicable, yes/no, 15 significant digits), used by every CSV the pipeline writes.
 
 ## README
 

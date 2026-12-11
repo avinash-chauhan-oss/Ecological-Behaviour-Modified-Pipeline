@@ -4,15 +4,16 @@
 % 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
 % Ambiguous (FVA) and No coexistence classes.
 
-RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
-commFile  = 'Community_Results_Wide_52Models.csv';
+S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
+RUN_CUT05 = S_PIPE.runCut05;
+commFile  = S_PIPE.commFile;
 if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
 T = readtable(commFile, 'PreserveVariableNames', true);
 
 [catNames, ~, arms, armTitles] = interactionCategories(T, RUN_CUT05);
-dietLabels = {'High_Fiber', 'Western'};
-dietTitles = {'High Fiber Diet', 'Western Diet'};
-th = 0.1;
+dietLabels = S_PIPE.plotDiets;
+dietTitles = S_PIPE.dietTitles(ismember(S_PIPE.dietLabels, dietLabels));
+th = S_PIPE.alphaThreshold;
 nCat = numel(catNames);
 
 for d = 1:numel(dietLabels)

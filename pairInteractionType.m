@@ -32,7 +32,8 @@ function [type, a1, a2, ok, gc1, gc2, gm1, gm2] = pairInteractionType(T, row, ar
 %       Amensalism artefacts.
 
 if nargin < 5 || isempty(th)
-    th = 0.1;
+    S = pipelineSettings();
+    th = S.alphaThreshold;
 end
 
 type = NaN; a1 = NaN; a2 = NaN; ok = false;
@@ -89,7 +90,8 @@ end
 end
 
 function type = classOf(gc1, gc2, gm1, gm2, th)
-viab = 1e-6;
+S = pipelineSettings();
+viab = S.viabilityTol;
 if (gm1 < viab && gc1 >= viab) || (gm2 < viab && gc2 >= viab)
     type = 7;
 else

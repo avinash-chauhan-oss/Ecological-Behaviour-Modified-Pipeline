@@ -21,54 +21,22 @@ N_PAIRS_TO_TEST = Inf;    % set e.g. 100 for a quick check; Inf = all 1,326 pair
 MIN_MAP_RATE    = 0.05;   % warn if fewer than 5% of diet entries map to a model
 REL_TOL         = 1e-6;   % merge preservation tolerance
 RUN_RESCUE_TEST = true;   % check 8: run the COBRApy rescue on every non-growing model/diet
-% Same COBRApy settings as Minimal_Reactomes.m
-rescueOpts = struct('python', '', 'solver', 'gurobi', 'timeLimit', 300, 'tol', 1e-9, ...
-    'gurobiMajor', 13, 'verbose', true);
+% Models, diets, thresholds and COBRApy options: the same as the pipeline (pipelineSettings.m)
+S_PIPE     = pipelineSettings();
+rescueOpts = S_PIPE.rescue;
+VIAB       = S_PIPE.viabilityTol;
 
 base_dir = pwd;
 diet_dir = fullfile(base_dir, 'Diets');
 changeCobraSolver('gurobi', 'LP', 0);
 rng(0);
 
-model_names = {
-    'Acidaminococcus_fermentans_DSM_20731.mat'; 'Akkermansia_muciniphila_ATCC_BAA_835.mat';
-    'Alistipes_finegoldii_DSM_17242.mat'; 'Alistipes_putredinis_DSM_17216.mat'; 'Alistipes_shahii_WAL_8301.mat';
-    'Bacteroides_caccae_ATCC_43185.mat'; 'Bacteroides_coprocola_M16_DSM_17136.mat'; 'Bacteroides_eggerthii_DSM_20697.mat';
-    'Bacteroides_fragilis_NCTC_9343.mat'; 'Bacteroides_intestinalis_341_DSM_17393.mat'; 'Bacteroides_stercoris_ATCC_43183.mat';
-    'Bacteroides_thetaiotaomicron_VPI_5482.mat'; 'Bacteroides_uniformis_ATCC_8492.mat'; 'Bifidobacterium_adolescentis_ATCC_15703.mat';
-    'Bifidobacterium_bifidum_PRL2010.mat'; 'Bifidobacterium_longum_NCC2705.mat'; 'Bilophila_wadsworthia_3_1_6.mat';
-    'Blautia_wexlerae_DSM_19850.mat'; 'Citrobacter_amalonaticus_Y19.mat'; 'Clostridium_clostridioforme_CM201.mat';
-    'Collinsella_tanakaei_YIT_12063.mat'; 'Coprococcus_catus_GD_7.mat'; 'Desulfovibrio_desulfuricans_subsp_desulfuricans_DSM_642.mat';
-    'Desulfovibrio_piger_ATCC_29098.mat'; 'Dialister_invisus_DSM_15470.mat'; 'Dorea_longicatena_DSM_13814.mat';
-    'Enterobacter_cloacae_EcWSU1.mat'; 'Enterococcus_faecium_TX1330.mat'; 'Escherichia_coli_str_K_12_substr_MG1655.mat';
-    'Eubacterium_rectale_M104_1.mat'; 'Faecalibacterium_prausnitzii_L2_6.mat'; 'Fusobacterium_varium_ATCC_27725.mat';
-    'Haemophilus_parainfluenzae_T3T1.mat'; 'Helicobacter_pylori_26695.mat'; 'Klebsiella_pneumoniae_pneumoniae_MGH78578.mat';
-    'Lactobacillus_mucosae_LM1.mat'; 'Lactobacillus_reuteri_SD2112_ATCC_55730.mat'; 'Megasphaera_elsdenii_DSM_20460.mat';
-    'Parabacteroides_distasonis_ATCC_8503.mat'; 'Parabacteroides_johnsonii_DSM_18315.mat'; 'Phascolarctobacterium_succinatutens_YIT_12067.mat';
-    'Prevotella_ruminicola_23.mat'; 'Pseudoflavonifractor_capillosus_strain_ATCC_29799.mat'; 'Roseburia_intestinalis_L1_82.mat';
-    'Roseburia_inulinivorans_DSM_16841.mat'; 'Ruminococcus_bromii_L2_63.mat'; 'Ruminococcus_callidus_ATCC_2776001.mat';
-    'Ruminococcus_torques_ATCC_27756.mat'; 'Shigella_flexneri_2002017.mat'; 'Streptococcus_salivarius_JIM8777.mat';
-    'Subdoligranulum_variabile_DSM_15176.mat'; 'Veillonella_atypica_ACS_049_V_Sch6.mat'
-};
+model_names = S_PIPE.modelFiles;   % pipelineModelNames.m
 nModels = numel(model_names);
 
-% Only these two diet files (VMH tables) are used; any other file in Diets\ is ignored.
-dietFileNames = {'high_fiber_vmh', 'Western_VMH', ''};
-dietLabels    = {'High_Fiber',     'Western',     'Unconstrained'};
-nDiets = numel(dietLabels);
-DietTables = cell(nDiets, 1);
-for d = 1:nDiets
-    if ~isempty(dietFileNames{d})
-        Tdiet = readtable(fullfile(diet_dir, [dietFileNames{d} '.txt']), 'FileType', 'text', ...
-            'Delimiter', '\t', 'ReadVariableNames', false);
-        rxns = strtrim(cellstr(Tdiet{:,1}));
-        rxns = strrep(rxns, '[u]', '(e)');
-        rxns = strrep(rxns, 'EX_H2(e)', 'EX_h2(e)');
-        rxns = strrep(rxns, 'EX_glc(e)', 'EX_glc_D(e)');
-        DietTables{d}.rxns = rxns;
-        DietTables{d}.lbs  = double(Tdiet{:,2});
-    end
-end
+dietLabels = S_PIPE.dietLabels;
+nDiets     = numel(dietLabels);
+DietTables = loadPipelineDiets(diet_dir, S_PIPE);
 
 failures = {};
 
@@ -213,9 +181,9 @@ if isempty(cpErr)
         for m = 1:nModels
             [~, mName] = fileparts(model_names{m});
             for d = 1:nDiets
-                if isempty(DietTables{d}) || ~(monoGrowth(m, d) < 1e-6), continue; end
+                if isempty(DietTables{d}) || ~(monoGrowth(m, d) < VIAB), continue; end
                 md = applyDiet(models{m}, DietTables{d}, '(e)', dietLabels{d});
-                [aR, aL, rErr, rInfo] = findMinimalSupplement(md, 0.01, rescueOpts);
+                [aR, aL, rErr, rInfo] = findMinimalSupplement(md, S_PIPE.rescueMinGrowth, rescueOpts); %#ok<ASGLU>
                 g = NaN;
                 if isempty(rErr)
                     for k = 1:numel(aR)
@@ -223,7 +191,7 @@ if isempty(cpErr)
                     end
                     s = optimizeCbModel(md, 'max');
                     g = 0; if s.stat == 1, g = s.f; end
-                    if g < 1e-6
+                    if g < VIAB
                         rErr = 'model does not grow with the supplement';
                     end
                 end
@@ -236,7 +204,7 @@ if isempty(cpErr)
             end
         end
         if ~isempty(rescueRows)
-            RT = cell2table(rescueRows, 'VariableNames', {'Model', 'Diet', 'AddedNutrients', 'SupplementedGrowth', 'Status'});
+            RT = cell2table(cellsToText(rescueRows), 'VariableNames', {'Model', 'Diet', 'AddedNutrients', 'SupplementedGrowth', 'Status'});
             writetable(RT, fullfile(base_dir, 'Validate_Rescue.csv'));
             fprintf('%d rescue case(s) written to Validate_Rescue.csv\n', size(RT, 1));
         else
@@ -247,8 +215,8 @@ end
 
 %% Check 7: status accounting in existing outputs
 fprintf('\n== Check 7: status accounting ==\n');
-sumFile  = fullfile(base_dir, 'minReactModels', 'minReactModels_Summary.csv');
-commFile = fullfile(base_dir, 'Community_Results_Wide_52Models.csv');
+sumFile  = fullfile(base_dir, S_PIPE.mrmDir, 'minReactModels_Summary.csv');
+commFile = fullfile(base_dir, S_PIPE.commFile);
 if isfile(sumFile)
     S = readtable(sumFile, 'PreserveVariableNames', true);
     stNeed = {'Status_cut1', 'Status_ext', 'Status_cut05'};

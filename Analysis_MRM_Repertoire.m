@@ -2,7 +2,7 @@
 %
 % 1. Exchange-repertoire loss: per organism and diet, how many exchange, transport
 %    and internal reactions each MRM arm deleted relative to WT
-%    (MRM-strict = cut1 [and cut05], MRM-eco = ext).
+%    (Arm: cut1 = strict, ext = eco, cut05 = strict at 0.5). Blank = no MRM.
 %    -> MRM_RepertoireLoss.csv
 % 2. Diet-specific MRM comparison: Jaccard similarity between the diet-specific
 %    MRMs of the same organism (3 diets x strict/eco = up to 6 MRMs per organism).
@@ -10,20 +10,21 @@
 %
 % Reads minReactModels/<Diet>/<Model>.mat written by Minimal_Reactomes.m.
 
-RUN_CUT05 = false;   % must match Minimal_Reactomes
+S_PIPE    = pipelineSettings();   % shared settings (RUN_CUT05, diets, models)
+RUN_CUT05 = S_PIPE.runCut05;
 base_dir  = pwd;
-mt_dir    = fullfile(base_dir, 'minReactModels');
-dietLabels = {'High_Fiber', 'Western', 'Unconstrained'};
+mt_dir    = fullfile(base_dir, S_PIPE.mrmDir);
+dietLabels = S_PIPE.dietLabels;
+% [2026-12-11] arms named cut1 / ext / cut05 as in every other file (was strict / eco)
 arms = {'cut1', 'ext'};
-armLabel = {'strict', 'eco'};
 if RUN_CUT05
     arms{end+1} = 'cut05';
-    armLabel{end+1} = 'strict05';
 end
+armLabel = arms;
 
 % [2026-12-03] explicit model list: a dir() of one diet folder dropped models that
 % are missing there (e.g. extinct on High Fiber) from every diet
-modelNames = cellfun(@(f) f(1:end-4), pipelineModelNames(), 'UniformOutput', false);
+modelNames = cellfun(@(f) f(1:end-4), S_PIPE.modelFiles, 'UniformOutput', false);
 
 lossRows = {};
 jacRows  = {};
@@ -66,10 +67,10 @@ for m = 1:numel(modelNames)
     end
 end
 
-LossT = cell2table(lossRows, 'VariableNames', {'Model', 'Diet', 'Arm', 'Status', ...
+LossT = cell2table(cellsToText(lossRows), 'VariableNames', {'Model', 'Diet', 'Arm', 'Status', ...
     'EX_Deleted', 'EX_WT', 'Transport_Deleted', 'Transport_WT', 'Internal_Deleted', 'Internal_WT'});
-writetable(LossT, fullfile(base_dir, 'MRM_RepertoireLoss.csv'));
-JacT = cell2table(jacRows, 'VariableNames', {'Model', 'MRM_A', 'MRM_B', 'Jaccard'});
+writetable(LossT, fullfile(base_dir, 'MRM_RepertoireLoss.csv'));   % blank = arm has no MRM
+JacT = cell2table(cellsToText(jacRows), 'VariableNames', {'Model', 'MRM_A', 'MRM_B', 'Jaccard'});
 writetable(JacT, fullfile(base_dir, 'MRM_DietJaccard.csv'));
 fprintf('Wrote MRM_RepertoireLoss.csv (%d rows) and MRM_DietJaccard.csv (%d rows).\n', height(LossT), height(JacT));
 
@@ -77,8 +78,8 @@ fprintf('Wrote MRM_RepertoireLoss.csv (%d rows) and MRM_DietJaccard.csv (%d rows
 for a = 1:numel(armLabel)
     sel = strcmp(LossT.Arm, armLabel{a});
     fprintf('%-8s median deleted: EX %g, transport %g, internal %g\n', armLabel{a}, ...
-        median(LossT.EX_Deleted(sel), 'omitnan'), median(LossT.Transport_Deleted(sel), 'omitnan'), ...
-        median(LossT.Internal_Deleted(sel), 'omitnan'));
+        median(str2double(LossT.EX_Deleted(sel)), 'omitnan'), median(str2double(LossT.Transport_Deleted(sel)), 'omitnan'), ...
+        median(str2double(LossT.Internal_Deleted(sel)), 'omitnan'));
 end
 
 function [isExch, isTransp] = interface_masks(model)

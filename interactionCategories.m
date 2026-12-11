@@ -4,7 +4,7 @@ function [names, colors, arms, armTitles] = interactionCategories(T, RUN_CUT05)
 %
 %   [names, colors, arms, armTitles] = interactionCategories(T, RUN_CUT05)
 %   T          community results table (used to check which arms exist)
-%   RUN_CUT05  must match the setting in Minimal_Reactomes / Pairwise_Community
+%   RUN_CUT05  default: pipelineSettings().runCut05
 
 names = {'Mutualism (+/+)', 'Commensalism (+/0)', 'Neutralism (0/0)', ...
          'Amensalism (-/0)', 'Parasitism (+/-)', 'Competition (-/-)', 'Obligate rescue', ...
@@ -21,7 +21,8 @@ colors = [0.00 0.70 0.00;   % 1 Mutualism
           0.55 0.75 1.00];  % 10 Low-growth rescue: coexist only below the floor
 
 if nargin < 2 || isempty(RUN_CUT05)
-    RUN_CUT05 = false;
+    S = pipelineSettings();
+    RUN_CUT05 = S.runCut05;
 end
 arms      = {'WT', 'MRM_cut1', 'MRM_ext'};
 armTitles = {'WT', 'MRM strict (cutoff 1.0)', 'MRM eco (cutoff 1.0, EX + transport kept)'};

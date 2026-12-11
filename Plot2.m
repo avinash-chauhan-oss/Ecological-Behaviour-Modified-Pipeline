@@ -2,13 +2,14 @@
 % x = <arm>_Mk_Alone (same joined model, partner switched off), y = <arm>_Mk_Pair.
 % 2026-12-03: matched pairs only; No coexistence pairs have no pair growth and are not drawn.
 
-RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
-commFile  = 'Community_Results_Wide_52Models.csv';
+S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
+RUN_CUT05 = S_PIPE.runCut05;
+commFile  = S_PIPE.commFile;
 if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
 T = readtable(commFile, 'PreserveVariableNames', true);
 
 [~, ~, arms, armTitles] = interactionCategories(T, RUN_CUT05);
-diets = {'High_Fiber', 'Western'};
+diets = S_PIPE.plotDiets;
 nA = numel(arms);
 
 figure('Position', [100, 100, 850, 280 * nA]);

@@ -7,16 +7,17 @@
 % 2026-12-03: matched pairs only; Ambiguous and No coexistence pairs are left out
 % of the three meta classes (printed counts).
 
-RUN_CUT05 = false;   % must match Minimal_Reactomes / Pairwise_Community
-commFile  = 'Community_Results_Wide_52Models.csv';
+S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
+RUN_CUT05 = S_PIPE.runCut05;
+commFile  = S_PIPE.commFile;
 base_dir  = pwd;     % folder with the original WT .mat models
 if ~isfile(commFile), error('Community CSV not found. Run Pairwise_Community first.'); end
 T = readtable(commFile, 'PreserveVariableNames', true);
 
 [~, ~, arms, armTitles] = interactionCategories(T, RUN_CUT05);
-dietLabels = {'High_Fiber', 'Western'};
-dietTitles = {'High Fiber Diet', 'Western Diet'};
-th = 0.1;
+dietLabels = S_PIPE.plotDiets;
+dietTitles = S_PIPE.dietTitles(ismember(S_PIPE.dietLabels, dietLabels));
+th = S_PIPE.alphaThreshold;
 nA = numel(arms);
 colorMap = [0.2 0.8 0.2; 0.8 0.2 0.2; 0.8 0.8 0.8];   % Positive, Negative, Neutral
 

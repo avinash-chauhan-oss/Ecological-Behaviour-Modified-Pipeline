@@ -4,6 +4,9 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 
 ## Pipeline Overview
 
+### 0. Shared settings (`pipelineSettings.m`)
+Every setting used by more than one script is defined once in `pipelineSettings.m`: the model list, the two diet files and condition names, `runCut05`, the thresholds (viability 1e-6, pair floor 0.001, low-growth floor 1e-6, FVA fraction 0.9999, alpha threshold 0.1, minReact tolerance 1e-8, rescue target 0.01), the COBRApy options (including the Python path) and the output file names. Change a value there, not in the scripts. Diets are read by `loadPipelineDiets.m` and every CSV is written with `cellsToText.m` (blank = not applicable, yes/no flags, 0 = a real value).
+
 ### 1. Diet Application (`applyDiet.m`)
 - Applies two physiological diets, **High Fiber** and **Western** (VMH), plus an **Unconstrained** condition (all exchanges open).
 - Only two diet files are used: `Diets/high_fiber_vmh.txt` and `Diets/Western_VMH.txt` (VMH tables, lumen IDs `EX_*[u]`, converted to `(e)` for single models). Other files in `Diets/` are ignored.
@@ -22,8 +25,8 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
   - **WT:** the unmodified AGORA2 model.
   - **MRM-strict (`cut1`):** `GrowthRateCutoff = 1.0`, only the ATP maintenance reaction protected.
   - **MRM-eco (`ext`):** `GrowthRateCutoff = 1.0`, every `EX_` reaction and every reaction with a metabolite in `[e]` protected (the ecological interface).
-  - Optional **`cut05`** (`RUN_CUT05 = true`): strict arm at `GrowthRateCutoff = 0.5`.
-- **Summary CSVs** (`minReactModels/minReactModels_Summary.csv`, one row per model and condition; `minReactModels_WideSummary.csv`, one row per model): a blank cell means "not applicable / not computed" (arm not run, model not rescued, no diet in Unconstrained), flags are `yes`/`no`, and 0 is always a real value (e.g. `WTGrowth` 0 = no growth on the plain diet). Every column is explained in `minReactModels/minReactModels_ColumnGuide.csv`.
+  - Optional **`cut05`** (`S.runCut05 = true` in `pipelineSettings.m`): strict arm at `GrowthRateCutoff = 0.5`.
+- **Summary CSVs** (`minReactModels/minReactModels_Summary.csv`, one row per model and condition; `minReactModels_WideSummary.csv`, one row per model, with the same column names prefixed `HF_` / `WES_` / `UNC_`, e.g. `HF_WTGrowth`): a blank cell means "not applicable / not computed" (arm not run, model not rescued, no diet in Unconstrained), flags are `yes`/`no`, and 0 is always a real value (e.g. `WTGrowth` 0 = no growth on the plain diet). Every column is explained in `minReactModels/minReactModels_ColumnGuide.csv`.
 - Internal (non-exchange, non-transport) reaction counts are reported so strict and eco arms are comparable. All alternative minimal reactomes of minimum size (`Jmin_<arm>`) and every viable candidate found by MinReact (`Jall_<arm>`, sparse logical) are saved.
 - **pFBA classes (`pFBALocal.m`):** blocked, zero-flux and MLE reactions use loopless FVA (`LLC-NS`). If a loopless FVA reports the model infeasible (LP growth that needs an energy-generating cycle), that FVA is rerun as plain FVA and the arm is flagged in the `LooplessFallback_<arm>` columns of `minReactModels_Summary.csv`. The pFBA-optimal / ELE step minimises total flux and uses plain FVA: at the minimum-flux optimum no loop can carry flux, so it is exact (loopless preprocessing would also misread the total-flux row). The classes are computed once and shared by `cut1` and `ext` (they do not depend on the protected list).
 
@@ -54,7 +57,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 
 ### 5. Validation and analysis
 - `Validate_PreRun.m`: run before a full rerun; fails loudly on diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation, status and COBRApy rescue checks (check 8 runs the rescue on every model/diet that cannot grow on the plain diet and writes `Validate_Rescue.csv`).
-- `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (strict vs eco), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
+- `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (arms named `cut1` = strict, `ext` = eco, as everywhere else; blank = no MRM), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
 
 ## Hypothesis
 - Greater genome reduction leads to more inter-species interactions, as streamlined organisms depend more heavily on metabolic partners.
@@ -87,7 +90,7 @@ python cobrapy_minimal_supplement.py --selftest gurobi 13
 ```
 The last line (run in the pipeline folder) must print `"selftest": "OK"`. It solves a problem larger than the size-limited licence bundled with pip, so it also confirms that gurobipy uses your full Gurobi licence (the same `gurobi.lic` as MATLAB; set `GRB_LICENSE_FILE` if it is not in a default location).
 
-The scripts find Python in this order: `COBRAPY_PYTHON` at the top of `Minimal_Reactomes.m`, the environment variable `COBRAPY_PYTHON`, `%USERPROFILE%\miniconda3\envs\cobrapy\python.exe`, `%USERPROFILE%\anaconda3\envs\cobrapy\python.exe`, then `python` on the PATH. Keep `findMinimalSupplement.m` and `cobrapy_minimal_supplement.py` in the same folder as the pipeline scripts.
+The scripts find Python in this order: `S.rescue.python` in `pipelineSettings.m` (empty = automatic), the environment variable `COBRAPY_PYTHON`, `%USERPROFILE%\miniconda3\envs\cobrapy\python.exe`, `%USERPROFILE%\anaconda3\envs\cobrapy\python.exe`, then `python` on the PATH. Keep `findMinimalSupplement.m` and `cobrapy_minimal_supplement.py` in the same folder as the pipeline scripts.
 
 ## Requirements (pinned versions)
 - MATLAB R2019b

@@ -26,8 +26,6 @@
 %     loopless FVA as plain FVA (LP growth needed an energy-generating cycle).
 %   - Every viable minReact candidate is saved (Jall_<arm>, sparse logical) next
 %     to the minimum-size alternatives (Jmin_<arm>).
-%   - Minimal supplement: picked by actual extra uptake flux, intTol 1e-9,
-%     guards for an empty MILP result, warning when the MILP is not proven optimal.
 %
 % 2026-12-11:
 %   - The rescue uses COBRApy's cobra.medium.minimal_medium (minimize_components)
@@ -35,24 +33,22 @@
 %     cannot load the Python that COBRApy 0.32 needs, so findMinimalSupplement.m
 %     runs cobrapy_minimal_supplement.py as a separate process. A COBRApy set-up
 %     check runs before the models (Python, cobra, gurobipy version, licence).
+%   - Shared settings (models, diets, RUN_CUT05, thresholds, COBRApy options) come
+%     from pipelineSettings.m; diets are read by loadPipelineDiets.m.
 
 OverallTimer = tic;
 
-% --- CONFIGURATION ---
-RUN_CUT05        = false; % Set true only if you want the separate 0.5 cutoff arm
-RESCUE_MIN_GROWTH = 0.01;  % Target growth (1/h) for the minimal-supplement rescue (capped at 95% of max)
-VIABILITY_TOL     = 1e-6;  % Same threshold for extinction and for 'WT grows on the plain diet'
-% COBRApy rescue (findMinimalSupplement.m -> cobrapy_minimal_supplement.py)
-COBRAPY_PYTHON    = '';        % '' = auto (env var COBRAPY_PYTHON, then %USERPROFILE%\miniconda3\envs\cobrapy\python.exe, then 'python')
-COBRAPY_SOLVER    = 'gurobi';  % gurobipy must match the MATLAB Gurobi major version (13)
-RESCUE_TIME_LIMIT = 300;       % seconds per minimal_medium MILP
-rescueOpts = struct('python', COBRAPY_PYTHON, 'solver', COBRAPY_SOLVER, ...
-    'timeLimit', RESCUE_TIME_LIMIT, 'tol', 1e-9, 'gurobiMajor', 13, 'verbose', true);
+% --- CONFIGURATION: shared settings live in pipelineSettings.m ---
+S_PIPE            = pipelineSettings();
+RUN_CUT05         = S_PIPE.runCut05;         % separate 0.5 cutoff arm
+RESCUE_MIN_GROWTH = S_PIPE.rescueMinGrowth;  % rescue target growth (1/h), capped at 95% of max
+VIABILITY_TOL     = S_PIPE.viabilityTol;     % extinction / 'WT grows on the plain diet' / MRM grows
+rescueOpts        = S_PIPE.rescue;           % COBRApy options (Python path, solver, time limit)
 rng(0);                    % Fixed seed (no random sampling is used, kept for reproducibility)
 
 base_dir   = pwd;
 diet_dir   = fullfile(base_dir, 'Diets');
-output_dir = fullfile(base_dir, 'minReactModels');
+output_dir = fullfile(base_dir, S_PIPE.mrmDir);
 
 if ~exist(output_dir, 'dir'), mkdir(output_dir); end
 
@@ -74,7 +70,7 @@ changeCobraSolver('gurobi', 'MILP', 0);
 [~, ~, cobrapyErr, cobrapyInfo] = findMinimalSupplement('selftest', [], rescueOpts);
 if ~isempty(cobrapyErr)
     error(['COBRApy rescue is not set up: %s\nSee README.md (COBRApy set-up) or set ' ...
-        'COBRAPY_PYTHON at the top of this script.'], cobrapyErr);
+        'rescue.python in pipelineSettings.m.'], cobrapyErr);
 end
 fprintf('COBRApy rescue: Python %s, cobra %s, solver %s\n', cobrapyInfo.python, ...
     cobrapyInfo.cobra, cobrapyInfo.solver);
@@ -82,53 +78,16 @@ fprintf('COBRApy rescue: Python %s, cobra %s, solver %s\n', cobrapyInfo.python, 
 rescueOpts.python = cobrapyInfo.executable;
 rescueOpts.helper = fullfile(fileparts(which('findMinimalSupplement')), 'cobrapy_minimal_supplement.py');
 
-model_names = {
-    'Acidaminococcus_fermentans_DSM_20731.mat'; 'Akkermansia_muciniphila_ATCC_BAA_835.mat';
-    'Alistipes_finegoldii_DSM_17242.mat'; 'Alistipes_putredinis_DSM_17216.mat'; 'Alistipes_shahii_WAL_8301.mat';
-    'Bacteroides_caccae_ATCC_43185.mat'; 'Bacteroides_coprocola_M16_DSM_17136.mat'; 'Bacteroides_eggerthii_DSM_20697.mat';
-    'Bacteroides_fragilis_NCTC_9343.mat'; 'Bacteroides_intestinalis_341_DSM_17393.mat'; 'Bacteroides_stercoris_ATCC_43183.mat';
-    'Bacteroides_thetaiotaomicron_VPI_5482.mat'; 'Bacteroides_uniformis_ATCC_8492.mat'; 'Bifidobacterium_adolescentis_ATCC_15703.mat';
-    'Bifidobacterium_bifidum_PRL2010.mat'; 'Bifidobacterium_longum_NCC2705.mat'; 'Bilophila_wadsworthia_3_1_6.mat';
-    'Blautia_wexlerae_DSM_19850.mat'; 'Citrobacter_amalonaticus_Y19.mat'; 'Clostridium_clostridioforme_CM201.mat';
-    'Collinsella_tanakaei_YIT_12063.mat'; 'Coprococcus_catus_GD_7.mat'; 'Desulfovibrio_desulfuricans_subsp_desulfuricans_DSM_642.mat';
-    'Desulfovibrio_piger_ATCC_29098.mat'; 'Dialister_invisus_DSM_15470.mat'; 'Dorea_longicatena_DSM_13814.mat';
-    'Enterobacter_cloacae_EcWSU1.mat'; 'Enterococcus_faecium_TX1330.mat'; 'Escherichia_coli_str_K_12_substr_MG1655.mat';
-    'Eubacterium_rectale_M104_1.mat'; 'Faecalibacterium_prausnitzii_L2_6.mat'; 'Fusobacterium_varium_ATCC_27725.mat';
-    'Haemophilus_parainfluenzae_T3T1.mat'; 'Helicobacter_pylori_26695.mat'; 'Klebsiella_pneumoniae_pneumoniae_MGH78578.mat';
-    'Lactobacillus_mucosae_LM1.mat'; 'Lactobacillus_reuteri_SD2112_ATCC_55730.mat'; 'Megasphaera_elsdenii_DSM_20460.mat';
-    'Parabacteroides_distasonis_ATCC_8503.mat'; 'Parabacteroides_johnsonii_DSM_18315.mat'; 'Phascolarctobacterium_succinatutens_YIT_12067.mat';
-    'Prevotella_ruminicola_23.mat'; 'Pseudoflavonifractor_capillosus_strain_ATCC_29799.mat'; 'Roseburia_intestinalis_L1_82.mat';
-    'Roseburia_inulinivorans_DSM_16841.mat'; 'Ruminococcus_bromii_L2_63.mat'; 'Ruminococcus_callidus_ATCC_2776001.mat';
-    'Ruminococcus_torques_ATCC_27756.mat'; 'Shigella_flexneri_2002017.mat'; 'Streptococcus_salivarius_JIM8777.mat';
-    'Subdoligranulum_variabile_DSM_15176.mat'; 'Veillonella_atypica_ACS_049_V_Sch6.mat'
-};
+model_names = S_PIPE.modelFiles;   % pipelineModelNames.m
 model_files = struct('name', model_names, 'isdir', num2cell(false(size(model_names))));
 nModels = numel(model_files);
 
 % 3 conditions: High_Fiber, Western, and Unconstrained (O2 closed, no biomass uptake)
-% Only these two diet files (VMH tables) are used; any other file in Diets\ is ignored.
-dietFileNames = {'high_fiber_vmh', 'Western_VMH', ''};
-dietLabels    = {'High_Fiber',     'Western',     'Unconstrained'};
-dietShort     = {'HF',             'WES',         'UNC'};
-nDiets = numel(dietLabels);
-
-DietTables = cell(nDiets, 1);
-DietPaths  = cell(nDiets, 1);
+dietLabels = S_PIPE.dietLabels;
+dietShort  = S_PIPE.dietShort;
+nDiets     = numel(dietLabels);
+DietTables = loadPipelineDiets(diet_dir, S_PIPE);
 for d = 1:nDiets
-    if ~isempty(dietFileNames{d})
-        file = fullfile(diet_dir, [dietFileNames{d} '.txt']);
-        DietPaths{d} = file;
-        T = readtable(file, 'FileType', 'text', 'Delimiter', '\t', 'ReadVariableNames', false);
-        rxns = strtrim(cellstr(T{:,1}));
-        rxns = strrep(rxns, '[u]', '(e)');
-        rxns = strrep(rxns, 'EX_H2(e)', 'EX_h2(e)');
-        rxns = strrep(rxns, 'EX_glc(e)', 'EX_glc_D(e)');
-        DietTables{d}.rxns = rxns;
-        DietTables{d}.lbs  = double(T{:,2});
-    else
-        DietPaths{d}  = '';
-        DietTables{d} = [];
-    end
     folder = fullfile(output_dir, dietLabels{d});
     if ~exist(folder, 'dir'), mkdir(folder); end
 end
@@ -277,7 +236,7 @@ parfor m = 1:nModels
                     end
                 end
                 WTsol_supp = optimizeCbModel(buildModel, 'max', 'one');
-                if ~isempty(WTsol_supp) && WTsol_supp.stat == 1 && WTsol_supp.f >= 1e-6
+                if ~isempty(WTsol_supp) && WTsol_supp.stat == 1 && WTsol_supp.f >= VIABILITY_TOL
                     wasSupplemented = true;
                     suppGrowth      = WTsol_supp.f;
                     refGrowth       = suppGrowth;
@@ -417,65 +376,29 @@ if ~isempty(MasterResults)
     writetable(readableSummary(ResultTable), fullfile(output_dir, 'minReactModels_Summary.csv'));
     writeColumnGuide(fullfile(output_dir, 'minReactModels_ColumnGuide.csv'));
 
+    % Wide summary: one row per model, every long column repeated per condition as
+    % <HF|WES|UNC>_<long column name> (2026-12-11: same names as the long file)
     models = unique(ResultTable.Model, 'stable');
     WideTable = table(models(:), 'VariableNames', {'Model'});
-
+    longCols = setdiff(ResultTable.Properties.VariableNames, {'Model', 'Diet'}, 'stable');
+    if ~RUN_CUT05
+        longCols = longCols(~contains(longCols, 'cut05'));
+    end
+    nM = height(WideTable);
     for d = 1:nDiets
-        nM = height(WideTable);
-        wt       = nan(nM, 1);
-        supp_g   = nan(nM, 1);
-        was_supp = false(nM, 1);
-        wt_rxns  = nan(nM, 1);
-        mrm_c1   = nan(nM, 1); rxn_c1   = nan(nM, 1); st_c1   = repmat({''}, nM, 1);
-        mrm_ext  = nan(nM, 1); rxn_ext  = nan(nM, 1); st_ext  = repmat({''}, nM, 1);
-        ext_ok   = false(nM, 1);
-        mrm_c05  = nan(nM, 1); rxn_c05  = nan(nM, 1); st_c05  = repmat({''}, nM, 1);
-
+        rowOf = zeros(nM, 1);
         for i = 1:nM
-            idx = find(strcmp(ResultTable.Model, WideTable.Model{i}) & ...
-                       strcmp(ResultTable.Diet, dietLabels{d}), 1);
-            if ~isempty(idx)
-                wt(i)       = ResultTable.WTGrowth(idx);
-                supp_g(i)   = ResultTable.SupplementedGrowth(idx);
-                was_supp(i) = ResultTable.WasSupplemented(idx);
-                wt_rxns(i)  = ResultTable.WTRxns(idx);
-                mrm_c1(i)   = ResultTable.MRM_cut1_Growth(idx);
-                rxn_c1(i)   = ResultTable.MRM_cut1_Rxns(idx);
-                st_c1{i}    = ResultTable.Status_cut1{idx};
-                mrm_ext(i)  = ResultTable.MRM_ext_Growth(idx);
-                rxn_ext(i)  = ResultTable.MRM_ext_Rxns(idx);
-                st_ext{i}   = ResultTable.Status_ext{idx};
-                ext_ok(i)   = ResultTable.Ext_Protected_OK(idx);
-                mrm_c05(i)  = ResultTable.MRM_cut05_Growth(idx);
-                rxn_c05(i)  = ResultTable.MRM_cut05_Rxns(idx);
-                st_c05{i}   = ResultTable.Status_cut05{idx};
-            end
+            idx = find(strcmp(ResultTable.Model, WideTable.Model{i}) & strcmp(ResultTable.Diet, dietLabels{d}), 1);
+            if ~isempty(idx), rowOf(i) = idx; end
         end
-
-        pfx = dietShort{d};
-        WideTable.([pfx '_WT_Growth'])     = wt;
-        WideTable.([pfx '_Supp_Growth'])   = supp_g;
-        WideTable.([pfx '_Was_Supp'])      = was_supp;
-        WideTable.([pfx '_WT_Rxns'])       = wt_rxns;
-        WideTable.([pfx '_MRM_cut1'])      = mrm_c1;
-        WideTable.([pfx '_Rxns_cut1'])     = rxn_c1;
-        WideTable.([pfx '_Status_cut1'])   = st_c1;
-        WideTable.([pfx '_MRM_ext'])       = mrm_ext;
-        WideTable.([pfx '_Rxns_ext'])      = rxn_ext;
-        WideTable.([pfx '_Status_ext'])    = st_ext;
-        WideTable.([pfx '_Ext_Prot_OK'])   = ext_ok;
-        WideTable.([pfx '_DietMapRate'])   = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'DietMapRate');
-        WideTable.([pfx '_WT_IntRxns'])    = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'WT_InternalRxns');
-        WideTable.([pfx '_IntRxns_cut1'])  = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'MRM_cut1_InternalRxns');
-        WideTable.([pfx '_IntRxns_ext'])   = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'MRM_ext_InternalRxns');
-        WideTable.([pfx '_LooplessFallback_cut1']) = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'LooplessFallback_cut1');
-        WideTable.([pfx '_LooplessFallback_ext'])  = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'LooplessFallback_ext');
-        if RUN_CUT05
-            WideTable.([pfx '_MRM_cut05'])    = mrm_c05;
-            WideTable.([pfx '_Rxns_cut05'])   = rxn_c05;
-            WideTable.([pfx '_Status_cut05']) = st_c05;
-            WideTable.([pfx '_IntRxns_cut05']) = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'MRM_cut05_InternalRxns');
-            WideTable.([pfx '_LooplessFallback_cut05']) = pick_col(ResultTable, WideTable.Model, dietLabels{d}, 'LooplessFallback_cut05');
+        for c = 1:numel(longCols)
+            src  = ResultTable.(longCols{c});
+            vals = cell(nM, 1);            % [] = model missing for this condition -> blank
+            for i = 1:nM
+                if rowOf(i) == 0, continue; end
+                if iscell(src), vals{i} = src{rowOf(i)}; else, vals{i} = src(rowOf(i)); end
+            end
+            WideTable.([dietShort{d} '_' longCols{c}]) = vals;
         end
     end
 
@@ -495,6 +418,8 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
     % Jmin: all alternative minimal reactomes (rows, 0/1 over currentModel.rxns), saved for variability analysis
     % mrInfo: RxnClasses (reusable for another eliList at the same cutoff), LooplessFallback,
     %         JnzAll (every viable candidate, sparse logical rows), JnzRxns (their sizes)
+    S_ = pipelineSettings();   % viability threshold and minReact tolerance
+    viab = S_.viabilityTol;
     Jmin         = [];
     mrInfo       = empty_mr_info();
     % Strictly empty/NaN defaults: NEVER return the unreduced WT model on failure
@@ -507,7 +432,7 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
 
     try
         if nargin < 5, RxnClasses = []; end
-        [Jmin_temp, ~, mrOut] = minReact(currentModel, st, 1e-8, eliList, RxnClasses);
+        [Jmin_temp, ~, mrOut] = minReact(currentModel, st, S_.minReactTol, eliList, RxnClasses);
         Jmin = double(Jmin_temp);
         mrInfo.RxnClasses       = mrOut.RxnClasses;
         mrInfo.LooplessFallback = logical(mrOut.LooplessFallback);
@@ -532,7 +457,7 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
     best_model  = [];
     best_rxns   = Inf;
 
-    min_threshold = max(st * refGrowth, 1e-6);
+    min_threshold = max(st * refGrowth, viab);
 
     for alt = 1:size(Jmin, 1)
         keepMask = logical(Jmin(alt, :))';
@@ -546,7 +471,7 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
         end
 
         cSol = optimizeCbModel(candidateModel, 'max', 'one');
-        if ~isempty(cSol) && cSol.stat == 1 && cSol.f >= 1e-6
+        if ~isempty(cSol) && cSol.stat == 1 && cSol.f >= viab
             if cSol.f > best_f
                 best_f     = cSol.f;
                 best_model = candidateModel;
@@ -565,7 +490,7 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
         end
     end
 
-    if ~viableFound && ~isempty(best_model) && best_f >= 1e-6 && best_rxns < nOrigRxns
+    if ~viableFound && ~isempty(best_model) && best_f >= viab && best_rxns < nOrigRxns
         minimalModel = best_model;
         MRMgrowth    = best_f;
         MRMRxns      = best_rxns;
@@ -626,16 +551,6 @@ function n = count_internal(m)
     end
     [isExch, isTransp] = classify_interface_rxns(m);
     n = sum(~isExch & ~isTransp);
-end
-
-function v = pick_col(T, models, dietLabel, colName)
-    v = nan(numel(models), 1);
-    for i = 1:numel(models)
-        idx = find(strcmp(T.Model, models{i}) & strcmp(T.Diet, dietLabel), 1);
-        if ~isempty(idx)
-            v(i) = T.(colName)(idx);
-        end
-    end
 end
 
 function out = local_iif(cond, a, b)
