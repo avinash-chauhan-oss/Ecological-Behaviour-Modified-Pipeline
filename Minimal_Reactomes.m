@@ -412,7 +412,10 @@ fprintf('ALL MODELS COMPLETED\nTotal Time : %.2f minutes\n', Elapsed/60);
 
 if ~isempty(MasterResults)
     ResultTable = cell2table(MasterResults, 'VariableNames', summaryHeaders);
-    writetable(ResultTable, fullfile(output_dir, 'minReactModels_Summary.csv'));
+    % [2026-12-11] Readable CSV: blank = not applicable, yes/no flags, 0 = real zero;
+    % every column is explained in minReactModels_ColumnGuide.csv
+    writetable(readableSummary(ResultTable), fullfile(output_dir, 'minReactModels_Summary.csv'));
+    writeColumnGuide(fullfile(output_dir, 'minReactModels_ColumnGuide.csv'));
 
     models = unique(ResultTable.Model, 'stable');
     WideTable = table(models(:), 'VariableNames', {'Model'});
@@ -477,7 +480,7 @@ if ~isempty(MasterResults)
     end
 
     wideFile = fullfile(output_dir, 'minReactModels_WideSummary.csv');
-    writetable(WideTable, wideFile);
+    writetable(readableSummary(WideTable), wideFile);
     fprintf('Wide summary saved to %s\n', wideFile);
 end
 

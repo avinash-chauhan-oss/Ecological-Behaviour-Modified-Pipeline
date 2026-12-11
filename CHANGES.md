@@ -1,3 +1,18 @@
+# Changes 2026-12-11 (2): readable summary CSVs
+
+- New `readableSummary.m`: writes the summary tables with one convention. Blank = not
+  applicable / not computed (no more NaN): columns of arms that were not run (e.g. cut05
+  when `RUN_CUT05 = false`, all arms after WT_Extinction), rescue columns for models that
+  were not rescued, diet-mapping columns in Unconstrained, `Ext_Protected_OK` when there is
+  no eco MRM. Flags (`WasSupplemented`, `Ext_Protected_OK`, `LooplessFallback_*` and wide
+  equivalents) are `yes`/`no` instead of 1/0. 0 is always a real value. Before, a skipped
+  cut05 arm showed NaN growth but 0 alternatives and 0 fallback.
+- New `writeColumnGuide.m`: writes `minReactModels_ColumnGuide.csv` next to the summaries,
+  with the meaning, values/units and "blank means" of every column.
+- `Minimal_Reactomes.m`: writes both summaries through `readableSummary` and writes the guide.
+- The 2026-12-11 run's CSVs were reformatted with the same rules (no rerun; values unchanged).
+- README: summary CSV conventions.
+
 # Changes 2026-12-11: rescue with COBRApy
 
 The wild-type rescue now uses COBRApy's `cobra.medium.minimal_medium`

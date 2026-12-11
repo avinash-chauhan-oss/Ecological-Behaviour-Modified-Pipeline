@@ -164,6 +164,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 - **`pipelineModelNames.m`:** explicit list of the 52 models.
 - **`matchedPairs.m`:** pairs classifiable in every arm.
 - **`Diagnose_MinReactEmpty.m`:** diagnostic for models with no minimal reactome.
+- **`readableSummary.m`** and **`writeColumnGuide.m`:** summary CSVs use blank for not applicable and yes/no for flags; `minReactModels_ColumnGuide.csv` explains every column.
 - **`findMinimalSupplement.m`** and **`cobrapy_minimal_supplement.py`:** the COBRApy rescue (see `Minimal_Reactomes.m` above).
 
 ## README
