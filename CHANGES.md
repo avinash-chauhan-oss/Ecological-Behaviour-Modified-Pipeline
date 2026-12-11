@@ -37,6 +37,13 @@ The rest of the pipeline is unchanged (MATLAB + COBRA Toolbox + Gurobi).
 - `README.md`: COBRApy rescue, one-time set-up (conda env `cobrapy`), pinned Python
   versions. `Changes_from_original_code.md` updated.
 
+### Diets
+- `Diets/high_fiber_vmh.txt` and `Diets/Western_VMH.txt` replaced by the two VMH diet
+  tables used in all runs (`agora_2_models\Diets`, `EX_*[u]` IDs). The older copies in the
+  repository (and the duplicates in the repository root) were different files and are removed.
+- Comment in `Minimal_Reactomes.m`, `Pairwise_Community.m`, `Validate_PreRun.m`: only these
+  two diet files are used; other files in `Diets\` are ignored.
+
 ### Test
 - The Python helper reproduced all 9 rescued cases of the 2026-12-04 run (same number of
   nutrients in all 9, the same nutrients in 4; the other 5 are equally small alternatives. Run with GLPK here; your PC uses Gurobi).

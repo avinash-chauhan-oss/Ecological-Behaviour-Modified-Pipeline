@@ -82,6 +82,7 @@ Pairs  = nchoosek(1:nModels, 2);
 nPairs = size(Pairs, 1);
 
 % 3 conditions: High_Fiber, Western, and Unconstrained (O2 & biomass exchange closed)
+% Only these two diet files (VMH tables) are used; any other file in Diets\ is ignored.
 dietFileNames = {'high_fiber_vmh', 'Western_VMH', ''};
 dietLabels    = {'High_Fiber',     'Western',     'Unconstrained'};
 nDiets = numel(dietLabels);

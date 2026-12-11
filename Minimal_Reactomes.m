@@ -103,6 +103,7 @@ model_files = struct('name', model_names, 'isdir', num2cell(false(size(model_nam
 nModels = numel(model_files);
 
 % 3 conditions: High_Fiber, Western, and Unconstrained (O2 closed, no biomass uptake)
+% Only these two diet files (VMH tables) are used; any other file in Diets\ is ignored.
 dietFileNames = {'high_fiber_vmh', 'Western_VMH', ''};
 dietLabels    = {'High_Fiber',     'Western',     'Unconstrained'};
 dietShort     = {'HF',             'WES',         'UNC'};

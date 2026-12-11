@@ -6,6 +6,7 @@ This repository contains the upgraded MATLAB pipeline for extracting Minimal Rea
 
 ### 1. Diet Application (`applyDiet.m`)
 - Applies two physiological diets, **High Fiber** and **Western** (VMH), plus an **Unconstrained** condition (all exchanges open).
+- Only two diet files are used: `Diets/high_fiber_vmh.txt` and `Diets/Western_VMH.txt` (VMH tables, lumen IDs `EX_*[u]`, converted to `(e)` for single models). Other files in `Diets/` are ignored.
 - Oxygen exchange is closed in every condition (anaerobic gut); biomass cannot be taken up.
 - Standardises metabolite nomenclature (`EX_h2`, `EX_glc_D`), refuses ambiguous lowercase name collisions, and reports the diet mapping rate per model.
 

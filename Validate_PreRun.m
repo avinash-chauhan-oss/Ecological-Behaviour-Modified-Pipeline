@@ -52,6 +52,7 @@ model_names = {
 };
 nModels = numel(model_names);
 
+% Only these two diet files (VMH tables) are used; any other file in Diets\ is ignored.
 dietFileNames = {'high_fiber_vmh', 'Western_VMH', ''};
 dietLabels    = {'High_Fiber',     'Western',     'Unconstrained'};
 nDiets = numel(dietLabels);
