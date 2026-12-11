@@ -78,6 +78,9 @@ if ~isempty(cobrapyErr)
 end
 fprintf('COBRApy rescue: Python %s, cobra %s, solver %s\n', cobrapyInfo.python, ...
     cobrapyInfo.cobra, cobrapyInfo.solver);
+% Parallel workers use exactly the Python and helper script checked here
+rescueOpts.python = cobrapyInfo.executable;
+rescueOpts.helper = fullfile(fileparts(which('findMinimalSupplement')), 'cobrapy_minimal_supplement.py');
 
 model_names = {
     'Acidaminococcus_fermentans_DSM_20731.mat'; 'Akkermansia_muciniphila_ATCC_BAA_835.mat';

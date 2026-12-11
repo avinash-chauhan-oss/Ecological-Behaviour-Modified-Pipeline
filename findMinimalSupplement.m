@@ -25,6 +25,9 @@ function [addedRxns, addedLbs, errMsg, info] = findMinimalSupplement(model, minG
 %                 .timeLimit seconds per MILP (default 300)
 %                 .tol       solver tolerance (default 1e-9)
 %                 .verbose   print the Python output (default true)
+%                 .helper    full path of cobrapy_minimal_supplement.py ('' = same
+%                            folder as this file; Minimal_Reactomes.m passes it so
+%                            parallel workers use the same file)
 % OUTPUTS
 %   addedRxns - exchange reactions whose uptake must be increased (cell)
 %   addedLbs  - their new lower bounds (negative = uptake)
@@ -50,6 +53,7 @@ opts = set_default(opts, 'timeLimit', 300);
 opts = set_default(opts, 'tol', 1e-9);
 opts = set_default(opts, 'verbose', true);
 opts = set_default(opts, 'gurobiMajor', 13);
+opts = set_default(opts, 'helper', '');
 
 addedRxns = {};
 addedLbs  = [];
@@ -60,7 +64,7 @@ if ischar(model) && strcmpi(model, 'selftest')
     try
         args = {'--selftest', opts.solver};
         if strcmpi(opts.solver, 'gurobi'), args{end+1} = sprintf('%d', opts.gurobiMajor); end
-        [status, out] = run_python(opts.python, args);
+        [status, out] = run_python(opts.python, opts.helper, args);
         if opts.verbose, fprintf('%s\n', strtrim(out)); end
         js = regexp(out, '\{[^\n]*"selftest"[^\n]*\}', 'match', 'once');
         if status ~= 0 || isempty(js)
@@ -104,7 +108,7 @@ try
     save(inFile, 'S', 'lb', 'ub', 'c', 'rxns', 'mets', 'isEx', 'cand', 'drug', ...
         'minGrowth', 'solver', 'timeLimit', 'tol', '-v7');
 
-    [status, out] = run_python(opts.python, {inFile, outFile});
+    [status, out] = run_python(opts.python, opts.helper, {inFile, outFile});
     if opts.verbose && ~isempty(strtrim(out))
         fprintf('%s\n', strtrim(out));
     end
@@ -139,11 +143,13 @@ end
 end
 
 % ---------------------------------------------------------------------------
-function [status, out] = run_python(pyExe, args)
+function [status, out] = run_python(pyExe, helper, args)
 % Runs cobrapy_minimal_supplement.py with the given arguments.
-    helper = fullfile(fileparts(mfilename('fullpath')), 'cobrapy_minimal_supplement.py');
+    if isempty(helper)
+        helper = fullfile(fileparts(mfilename('fullpath')), 'cobrapy_minimal_supplement.py');
+    end
     if ~exist(helper, 'file')
-        error('cobrapy_minimal_supplement.py not found next to findMinimalSupplement.m (%s)', helper);
+        error('cobrapy_minimal_supplement.py not found (%s). Keep it next to findMinimalSupplement.m.', helper);
     end
     pyExe = cobrapy_python(pyExe);
     parts = [{pyExe, helper}, args];

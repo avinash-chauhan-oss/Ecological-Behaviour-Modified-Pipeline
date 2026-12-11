@@ -72,6 +72,19 @@ end
 
 failures = {};
 
+% Check 8, part 1: COBRApy set-up self-test first, so a missing Python / licence
+% shows up at once (the rescue itself is tested in check 8 below)
+fprintf('\n== Check 8 (set-up): COBRApy ==\n');
+[~, ~, cpErr, cpInfo] = findMinimalSupplement('selftest', [], rescueOpts);
+if ~isempty(cpErr)
+    failures{end+1} = ['COBRApy set-up: ' cpErr];
+    warning('Validate:COBRApy', 'COBRApy set-up failed: %s', cpErr);
+else
+    fprintf('Python %s (%s), cobra %s, solver %s', cpInfo.python, cpInfo.executable, cpInfo.cobra, cpInfo.solver);
+    if isfield(cpInfo, 'gurobipy'), fprintf(', gurobipy %s', cpInfo.gurobipy); end
+    fprintf('\n');
+end
+
 %% Load models, checks 1-2, monoculture growth
 fprintf('\n== Checks 1-2: diet mapping, lower bounds, oxygen ==\n');
 models = cell(nModels, 1);
@@ -192,15 +205,9 @@ pf = pairFail(~cellfun(@isempty, pairFail));
 failures = [failures, pf(:)'];
 fprintf('%d of %d pairs failed checks 3-6\n', numel(pf), nP);
 
-%% Check 8: COBRApy rescue
+%% Check 8: COBRApy rescue (the set-up self-test ran at the start)
 fprintf('\n== Check 8: COBRApy rescue ==\n');
-[~, ~, cpErr, cpInfo] = findMinimalSupplement('selftest', [], rescueOpts);
-if ~isempty(cpErr)
-    failures{end+1} = ['COBRApy set-up: ' cpErr];
-else
-    fprintf('Python %s (%s), cobra %s, solver %s', cpInfo.python, cpInfo.executable, cpInfo.cobra, cpInfo.solver);
-    if isfield(cpInfo, 'gurobipy'), fprintf(', gurobipy %s', cpInfo.gurobipy); end
-    fprintf('\n');
+if isempty(cpErr)
     if RUN_RESCUE_TEST
         rescueRows = {};
         for m = 1:nModels
