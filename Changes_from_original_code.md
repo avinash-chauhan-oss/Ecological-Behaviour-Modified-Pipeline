@@ -38,8 +38,8 @@ The original repository version is commit `5ee4184` (7 Oct 2026, "Initial commit
 | `Validate_PreRun.m` | Checks to run before a full run |
 | `Analysis_MRM_Repertoire.m` | Reactions lost per arm, Jaccard between diet-specific MRMs |
 | `Diagnose_MinReactEmpty.m` | One-off diagnostic for empty MRMs |
-| `MinReact/minReact.m`, `MinReact/pFBALocal.m` | Fixed MinReact files (replace the ones in your MinReact folder) |
-| `cobratoolbox_patch/fluxVariability.m` | Fixed COBRA Toolbox FVA (replaces the toolbox file) |
+| `MinReact/minReact.m`, `MinReact/pFBALocal.m` | Modified MinReact files (replace the corresponding files in the MinReact folder) |
+| `cobratoolbox_patch/fluxVariability.m` | Modified COBRA Toolbox FVA (replaces the toolbox file) |
 | `CHANGES.md`, this file, `LICENSE` | Change history, this overview, licence |
 
 **Removed**
@@ -69,14 +69,14 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
    - The original kept them only if they carried flux in the zero-norm solution. That rejected almost every candidate for the eco list, and for an ATP maintenance reaction with lb = 0.
 3. **Default protected reaction:** the first of ATPM, DM_atp_c_, rxn00062, NGAM, ATPM_c or maintenance found in the model, in that order.
 4. **Growth target:**
-   - Biomass lb is set to cutoff × WT × (1 − 1e-6), so cutoff 1.0 isn't numerically infeasible.
+   - Biomass lb is set to cutoff × WT × (1 − 1e-6), so cutoff 1.0 is not numerically infeasible.
    - A candidate is accepted if its growth is at least target × (1 − 1e-4) − 1e-7.
 5. **Base candidate:** the network with no knock-out goes through the same viability check as the others.
 6. **Closing unused reactions:**
    - Blocked, zero-flux and MLE reactions are closed, as in the published algorithm. Protected reactions are left open.
    - If closing them stops growth, the MLE reactions that growth needs are reopened and logged (warning `minReact:ReopenedRxns`, saved in `info.ReopenedRxns`).
    - At low growth, an essential reaction can carry less than 1e-8 flux and look unused. Example: `sink_PGPm1[c]` in Coprococcus catus on High_Fiber.
-7. **Candidate repair:** if a reduced network can't reach the growth target, the fewest reactions with flux below 1e-8 are added back, largest flux first, before the candidate is rejected.
+7. **Candidate repair:** if a reduced network cannot reach the growth target, the fewest reactions with flux below 1e-8 are added back, largest flux first, before the candidate is rejected.
 8. **Reusing reaction classes:** optional 5th input `RxnClasses`, so pFBALocal runs once and is reused between arms with the same cutoff.
 9. **Third output `info`:**
    - the reaction classes
@@ -147,7 +147,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
    - loopless fallback per arm
 9. **Wide CSV:** one row per model with every summary column per condition, named `<HF|WES|UNC>_<column>` (e.g. `HF_WTGrowth`).
 10. **Removed:** the step that re-applied the diet to saved MRMs, which had no effect.
-11. **Other:** the empty `catch` is replaced by a logged warning. There is a check that old COBRA 2 copies in MinReact subfolders don't shadow the toolbox. Also `rng(0)`.
+11. **Other:** the empty `catch` is replaced by a logged warning. There is a check that old COBRA 2 copies in MinReact subfolders do not shadow the toolbox. Also `rng(0)`.
 12. **Conditions:** High_Fiber, Western and Unconstrained (three conditions; the original had the two diets only).
 
 ---
@@ -159,7 +159,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 3. **Members' exchanges:** opened to ±1000 with biomass uptake blocked.
 4. **Checks after joining:**
    - csense size and all non-biomass IEX reactions at ±1000 are asserted.
-   - Biomass can only go member → lumen, so it can't pass between members.
+   - Biomass can only go member → lumen, so it cannot pass between members.
 5. **Coupling fields:** `C`, `d`, `dsense` and `ctrs` are removed before joining. Coupling is off by design, and six models carry these fields, which broke joining with "non-existent field 'd'".
 6. **Growth reported:**
    - each member's growth in the pair, and alone in the same joined model
@@ -172,13 +172,13 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 
 ## Classification and plots
 
-1. **Pair growth:** taken from the pair optimum, and growth alone from the same joined model. The original used each member's FVA maximum separately, and those maxima can't happen together.
+1. **Pair growth:** taken from the pair optimum, and growth alone from the same joined model. The original used each member's FVA maximum separately, and those maxima cannot happen together.
 2. **One shared rule:** `pairInteractionType.m` uses `calcAlpha` and `classifyInteraction`.
 3. **New classes:**
-   - **Obligate rescue:** a member can't grow alone but grows in the pair.
+   - **Obligate rescue:** a member cannot grow alone but grows in the pair.
    - **Ambiguous:** the class differs at the reported split and at the two extreme FVA splits (flowchart 4).
-   - **No coexistence:** the pair can't coexist even at 1e-6. It's no longer counted as pair growth 0, which used to produce Neutralism artefacts.
-   - **Low-growth rescue:** both members grow at 1e-6 but not at the 0.001 floor. These are usually members that can't grow alone and are weakly rescued by the partner. They're no longer counted as No coexistence.
+   - **No coexistence:** the pair cannot coexist even at 1e-6. It is no longer counted as pair growth 0, which produced Neutralism artefacts.
+   - **Low-growth rescue:** both members grow at 1e-6 but not at the 0.001 floor. These are usually members that cannot grow alone and are weakly rescued by the partner. They are no longer counted as No coexistence.
 4. **Failed pairs:** technical failures are "Failed" and left out.
 5. **`interactionCategories.m`:** names and colours for all classes.
 6. **Matched pairs:** each diet's plots count only the pairs classifiable in every arm (`matchedPairs.m`), so WT and MRM bars count the same pairs. N is printed.
@@ -186,7 +186,7 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
    - Plot4/5/6 had category labels and colours shifted (for example, "Neutral" was really Competition). This is fixed.
    - Plot7 counted Neutralism as Negative and Competition as Neutral. This is fixed.
    - Plot7 leaves Ambiguous, No coexistence and Low-growth rescue out of the three meta classes.
-8. **Plot4:** uses `caxis`, because `clim` doesn't exist in R2019b. Unclassified cells are white.
+8. **Plot4:** uses `caxis`, because `clim` does not exist in R2019b. Unclassified cells are white.
 9. **Titles:** the ext arm is titled "cutoff 1.0".
 10. **Unconstrained:** computed but not plotted (reference condition).
 
@@ -194,12 +194,12 @@ Replaces `cobratoolbox\src\analysis\FVA\fluxVariability.m`.
 
 ## New files
 
-- **`Validate_PreRun.m`:** run before a full rerun. It checks:
+- **`Validate_PreRun.m`:** run before a full run. It checks:
   - diet mapping, exchange lb ≤ 0, O2 closed
   - csense and IEX bounds after joining, biomass import
   - merge preservation (joint vs monoculture growth), statuses
   - models with coupling fields, always testing one pair of them
-  - the COBRApy rescue (check 8): set-up self-test, then the rescue on every model/diet that can't grow on the plain diet (`Validate_Rescue.csv`)
+  - the COBRApy rescue (check 8): set-up self-test, then the rescue on every model/diet that cannot grow on the plain diet (`Validate_Rescue.csv`)
 
   It skips an old-format summary CSV and writes `Validate_PreRun_failures.txt`.
 - **`Analysis_MRM_Repertoire.m`:** exchange, transport and internal reactions deleted per organism, diet and arm, plus the Jaccard similarity between diet-specific MRMs.
@@ -229,4 +229,4 @@ Updated to match the code:
 - Coupling constraints are not used in pairs.
 - The rescue can still pick a drug compound if no physiological set works (warning `minSupp:Drug`). Check `AddedNutrients`.
 - `minimal_medium` returns one of several equally small supplements. For 5 of the 9 rescued cases it picks a different single nutrient than the old MATLAB MILP (e.g. `EX_succ` instead of `EX_alaasp` for Akkermansia on High_Fiber); the number of nutrients is the same in all 9.
-- MRMs aren't unique. All alternatives are saved, but the pairs use the first one.
+- MRMs are not unique. All alternatives are saved, but the pairs use the first one.

@@ -56,7 +56,7 @@ Every setting used by more than one script is defined once in `pipelineSettings.
 - The Unconstrained condition is a reference condition: it is computed but not plotted.
 
 ### 5. Validation and analysis
-- `Validate_PreRun.m`: run before a full rerun; fails loudly on diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation, status and COBRApy rescue checks (check 8 runs the rescue on every model/diet that cannot grow on the plain diet and writes `Validate_Rescue.csv`).
+- `Validate_PreRun.m`: run before a full run; raises an error on failed diet mapping, bounds, csense, IEX, biomass-transfer, merge-preservation, status and COBRApy rescue checks (check 8 runs the rescue on every model/diet that cannot grow on the plain diet and writes `Validate_Rescue.csv`).
 - `Analysis_MRM_Repertoire.m`: exchange/transport/internal reactions deleted per organism and diet (arms named `cut1` = strict, `ext` = eco, as everywhere else; blank = no MRM), and Jaccard similarity between diet-specific MRMs of the same organism. Uses the explicit model list in `pipelineModelNames.m`.
 
 ## Hypothesis
@@ -77,7 +77,7 @@ Before the first run, set up COBRApy once (see **COBRApy set-up** below). `Minim
 Add the MinReact folder with `addpath` (not `genpath`): its `sparseLP` and `fastFVA` subfolders are old COBRA 2 copies that shadow COBRA Toolbox 3.
 
 Files outside this folder:
-- `MinReact/minReact.m`, `MinReact/pFBALocal.m`: copy over the files in your RamanLab MinReact folder.
+- `MinReact/minReact.m`, `MinReact/pFBALocal.m`: replace the corresponding files in the RamanLab MinReact folder.
 - `cobratoolbox_patch/fluxVariability.m`: **replaces** COBRA Toolbox's `src/analysis/FVA/fluxVariability.m` on purpose (stat-3 incumbents are used with a warning instead of aborting, `addCOBRAConstraints` restored, objective flux clipping). `fastFVA.m` is not part of this repository and is not called by the pipeline.
 
 ## COBRApy set-up (once)
@@ -88,7 +88,7 @@ conda activate cobrapy
 pip install cobra==0.32.1 gurobipy==13.0.2 scipy
 python cobrapy_minimal_supplement.py --selftest gurobi 13
 ```
-The last line (run in the pipeline folder) must print `"selftest": "OK"`. It solves a problem larger than the size-limited licence bundled with pip, so it also confirms that gurobipy uses your full Gurobi licence (the same `gurobi.lic` as MATLAB; set `GRB_LICENSE_FILE` if it is not in a default location).
+The last line (run in the pipeline folder) must print `"selftest": "OK"`. It solves a problem larger than the size-limited licence bundled with pip, so it also confirms that gurobipy uses the full Gurobi licence (the same `gurobi.lic` as MATLAB; set `GRB_LICENSE_FILE` if it is not in a default location).
 
 The scripts find Python in this order: `S.rescue.python` in `pipelineSettings.m` (empty = automatic), the environment variable `COBRAPY_PYTHON`, `%USERPROFILE%\miniconda3\envs\cobrapy\python.exe`, `%USERPROFILE%\anaconda3\envs\cobrapy\python.exe`, then `python` on the PATH. Keep `findMinimalSupplement.m` and `cobrapy_minimal_supplement.py` in the same folder as the pipeline scripts.
 

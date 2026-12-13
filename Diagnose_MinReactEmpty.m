@@ -2,12 +2,11 @@
 % reactome although the wild type grows (status MINREACT_EMPTY): Blautia wexlerae,
 % Coprococcus catus and Lactobacillus mucosae on High_Fiber.
 % Repeats the steps of minReact for each model and reports the step at which growth
-% is lost. The script changes to runDir (the model folder, set below); run it after
-% initCobraToolbox, changeCobraSolver('gurobi') and addpath of the MinReact folder.
+% is lost. Run it from the model folder (models and Diets\) after initCobraToolbox,
+% changeCobraSolver('gurobi') and addpath of the MinReact folder.
 % Runtime: approximately 10-30 min.
 
-runDir = 'C:\Users\Avinash Chauhan\agora_2_models';
-cd(runDir);
+runDir = pwd;   % model folder
 models = {'Coprococcus_catus_GD_7', 'Lactobacillus_mucosae_LM1', 'Blautia_wexlerae_DSM_19850'};
 
 T = readtable(fullfile(runDir, 'Diets', 'high_fiber_vmh.txt'), 'FileType', 'text', ...

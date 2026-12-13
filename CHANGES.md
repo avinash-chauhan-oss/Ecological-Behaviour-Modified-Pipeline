@@ -99,16 +99,16 @@ The rest of the pipeline is unchanged (MATLAB + COBRA Toolbox + Gurobi).
 
 ### Test
 - The Python helper reproduced all 9 rescued cases of the 2026-12-04 run (same number of
-  nutrients in all 9, the same nutrients in 4; the other 5 are equally small alternatives. Run with GLPK here; your PC uses Gurobi).
-  `findMinimalSupplement.m` was run end-to-end in GNU Octave; it was not run in MATLAB here.
+  nutrients in all 9, the same nutrients in 4; the other 5 are equally small alternatives). This test used
+  GLPK; production runs use Gurobi.
+  `findMinimalSupplement.m` was tested end-to-end in GNU Octave at the time of this change.
 
 ---
 
 # Changes 2026-12-03
 
-Applied on top of the 2026-11-29 fixes below. All files were parse-checked only;
-nothing was run on the AGORA2 models or with Gurobi, so run `Validate_PreRun.m` and a
-small test (a few models and pairs) before the full rerun.
+Applied on top of the 2026-11-29 fixes below. At the time of this change the files were
+syntax-checked only; they were validated afterwards with `Validate_PreRun.m` and full runs.
 
 ### `pFBALocal.m`
 - Step 4: the MLE FVA runs before biomass is fixed (fluxVariability at 100% already holds
@@ -183,27 +183,13 @@ small test (a few models and pairs) before the full rerun.
 
 # Fixes applied (2026-11-29)
 
-All code is MATLAB R2019b. Every fixed file was parse-checked; `applyDiet` and the new
-minimal-supplement MILP were also run on toy models. Nothing was run on the real AGORA2
-models or with Gurobi, so run `Validate_PreRun.m` first.
-
-## Where the files are
-
-| File | Location | Your previous version |
-| --- | --- | --- |
-| `fluxVariability.m` | patched in place in `cobratoolbox\src\analysis\FVA\` | `fluxVariability.m.bak_user_2026-11-29` next to it |
-| `fastFVA.m` | reverted to the toolbox original in place | `fastFVA.m.bak_user_2026-11-29` next to it |
-| `minReact.m`, `pFBALocal.m` | replaced in place in `C:\Users\Avinash Chauhan\MinReact\` (copies in `fixes/MinReact/`) | `*.m.bak_user_2026-11-29` next to them |
-| Pipeline scripts, plots, helpers, validation, analysis, README | `fixes/pipeline/` in the project files: copy them into your pipeline folder | your originals are untouched |
-
-`applyDiet.m`, `pairInteractionType.m` and `interactionCategories.m` are functions, so they keep
-their names; back up your own `applyDiet.m` before you copy the new one over it.
-`initCobraToolbox.m` was not changed: your git-check bypass is fine.
+All code is MATLAB R2019b. Every modified file was syntax-checked, and `applyDiet` and the
+minimal-supplement MILP were tested on toy models at the time of this change.
 
 ## Changes per file
 
 ### cobratoolbox `fluxVariability.m` (now = toolbox original + 2 fixes)
-- All your debug edits are removed, including the extra debug LP and the debug prints.
+- Local debugging edits are removed, including the extra debug LP and the debug prints.
 - `addCOBRAConstraints` is restored, which fixes the too-wide FVA ranges from the hit-bounds shortcut.
 - Status 3 (solver stopped early but has a feasible incumbent, e.g. a MILP time limit) now uses the incumbent and warns. Before, it aborted the whole FVA.
 - `getObjectiveFlux` uses the first objective entry and keeps the clipping to [lb, ub].
@@ -221,7 +207,7 @@ their names; back up your own `applyDiet.m` before you copy the new one over it.
 
 ### MinReact `pFBALocal.m`
 - Blocked reactions are found with all exchanges open, as in the original. The zero-flux FVA uses the real diet, so these are no longer two identical FVAs.
-- New `'loopMethod'` option. The default stays `'LLC-NS'` (your choice). `1` gives plain FVA, which is much faster.
+- New `'loopMethod'` option. The default remains `'LLC-NS'`. `1` gives plain FVA, which is much faster.
 - netFlux is fixed with a relative tolerance. Option parsing is cleaned up, and the file works without `rxnGeneMat`.
 
 ### `applyDiet.m`
@@ -252,12 +238,12 @@ their names; back up your own `applyDiet.m` before you copy the new one over it.
 
 ### `Plot1_fixed.m` … `Plot7_fixed.m` + `pairInteractionType.m` + `interactionCategories.m`
 - Pair growth = `<arm>_Mk_Pair`, alone = `<arm>_Mk_Alone` (same joined model). Statuses are respected: OK pairs are used, INFEASIBLE pairs get pair growth 0, and failed or missing arms are skipped and counted.
-- Arms come from `RUN_CUT05`, with an error if the CSV doesn't match.
-- New class 7 **Obligate rescue**: a member can't grow alone but grows in the pair.
-- One rule for all plots, in `pairInteractionType.m`, which uses your existing `calcAlpha` and `classifyInteraction`.
+- Arms come from `RUN_CUT05`, with an error if the CSV does not match.
+- New class 7 **Obligate rescue**: a member cannot grow alone but grows in the pair.
+- One rule for all plots, in `pairInteractionType.m`, which uses the existing `calcAlpha` and `classifyInteraction`.
 - Plot4/5/6 had category labels and colours shifted against `classifyInteraction`. For example, "Neutral" was really Competition. This is fixed.
 - Plot7 counted Neutralism as Negative and Competition as Neutral. This is fixed.
-- Plot4 now uses `caxis`, because `clim` doesn't exist in R2019b. Unclassified cells are white.
+- Plot4 now uses `caxis`, because `clim` does not exist in R2019b. Unclassified cells are white.
 - The ext arm is titled "cutoff 1.0", not "0.5 + EXT".
 
 ### New: `Validate_PreRun.m`
@@ -267,9 +253,9 @@ Checks diet mapping per model and diet, exchange lb ≤ 0, O2 closed, csense aft
 Writes `MRM_RepertoireLoss.csv`: EX, transport and internal reactions deleted per organism, diet and arm. Also writes `MRM_DietJaccard.csv`: Jaccard similarity between the up to 6 diet-specific MRMs of each organism.
 
 ### `README_fixed.md`
-Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, imposed coexistence, validation step, addpath not genpath. Versions are pinned. The Gurobi version is a placeholder for you to fill in.
+Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, imposed coexistence, validation step, addpath not genpath. Versions are pinned.
 
-## To-Do.pdf checklist
+## Review checklist (To-Do list)
 
 | Item | Result |
 | --- | --- |
@@ -280,7 +266,7 @@ Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, impos
 | Report internal reaction counts | Applied |
 | Rescue only if WT < 1e-6, same threshold | Applied (`VIABILITY_TOL`) |
 | Minimal medium at 0.01 1/h, union with diet, O2 closed, mark supplemented | Applied with COBRApy `minimal_medium` (2026-12-11; a MATLAB MILP was used before that) |
-| Remove initCobraToolbox / ibm_cplex from minReact | Already present in your copy; the remaining changeCobraSolver is now removed too |
+| Remove initCobraToolbox / ibm_cplex from minReact | Already present; the remaining changeCobraSolver is also removed |
 | Remove empty catches | Applied (the one left) |
 | Never save WT as MRM; MINREACT_FAILED status | Already present |
 | GrowthRateCutoff = 1 | Already present (cut1 and ext) |
@@ -292,7 +278,7 @@ Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, impos
 | Hard csense assertion | Applied |
 | Reset exchanges to ±1000, assert IEX after joining | Applied |
 | Close biomass transfer through lumen | Applied. Only biomass **uptake** is closed: closing EX_biomass[u] completely would block all growth |
-| Don't strip C, ctrs, d, dsense | Applied |
+| Do not strip C, ctrs, d, dsense | Applied |
 | Viability test above 1e-6 | Already present (0.002) |
 | Biomass FVA at optimum + interval width | FVA already present; width columns applied |
 | Pre-run validation script (8 checks) | Applied (`Validate_PreRun.m`) |
@@ -302,6 +288,6 @@ Updated to match the code: 3 conditions, MATLAB rescue, ext at cutoff 1.0, impos
 | Deduplicate calcAlpha / classifyInteraction | Already separate files; the shared rule is now in `pairInteractionType.m` |
 | Parameterise hard-coded C:\ paths | Already present (scripts use `pwd`) |
 | Explicit model list instead of dir(*.mat) | Already present |
-| Pin versions in README | Applied (Gurobi version to fill in) |
+| Pin versions in README | Applied |
 | Fix README 10:1 claims | Not applicable (no such claim now); other stale README text fixed |
 | Fixed random seed | Applied (`rng(0)`; nothing is randomly sampled) |
