@@ -1,5 +1,5 @@
 function [mask, nFailed] = matchedPairs(T, arms, diet, th)
-% MATCHEDPAIRS Pairs that could be classified in EVERY arm for one diet (2026-12-03).
+% MATCHEDPAIRS Pairs that could be classified in every arm for one diet.
 % WT and MRM bars are only comparable when they count the same pairs; a pair whose
 % MRM arm failed (technical "Failed": MRM not PASS / missing / solver error) is left
 % out of every arm. nFailed(a) = pairs that failed in arm a.

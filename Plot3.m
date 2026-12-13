@@ -1,7 +1,6 @@
-% Plot3.m - Interaction composition across diets (%)   (fixed 2026-11-29)
-% Same counting rule as Plot1; percentages are of the pairs that could be classified.
-% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
-% Ambiguous (FVA) and No coexistence classes.
+% PLOT3  Interaction composition across diets (%).
+% Same counting rule as Plot1: only pairs classifiable in every arm are counted
+% (matchedPairs); percentages are of the pairs that could be classified.
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;

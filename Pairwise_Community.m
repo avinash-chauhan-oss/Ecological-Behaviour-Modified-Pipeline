@@ -1,24 +1,24 @@
-% PAIRWISE COMMUNITY ANALYSIS (WT & MRM) (fixed 2026-11-29, updated 2026-12-03)
+% PAIRWISE_COMMUNITY  Pairwise community analysis of the WT models and MRMs.
+% Compatible with MATLAB R2019b.
 %
-% 2026-12-03:
+% Notes:
 %   - An MRM arm is used only if Minimal_Reactomes marked it PASS or
 %     Supplemented_PASS; any other status (e.g. SuboptimalMRM) is written as
 %     'MRM_STATUS_<status>' and the pair is left out of that arm.
-%   - Error logs include ME.identifier; assert_csense reports a missing csense
-%     correctly.
-%   - Coupling constraints are NOT used (by design, matches flowchart 3); see README.
-% Compatible with MATLAB R2019b.
+%   - Error logs include ME.identifier; assert_csense reports a missing csense.
+%   - Coupling constraints are not used (by design, consistent with flowchart 3);
+%     see README.
 %
 % Evaluates pairwise communities for 52 AGORA2 models under three conditions:
 %   1) High_Fiber    (original diet; member supplements optional, see below)
 %   2) Western       (original diet; member supplements optional, see below)
 %   3) Unconstrained (oxygen closed, no biomass uptake)
 %
-% Diets are applied ONCE, on the community lumen exchanges (EX_*[u]). Each
+% Diets are applied once, on the community lumen exchanges (EX_*[u]). Each
 % member's own EX_ bounds are opened before joining, so any diet stored in the
 % saved MRM .mat files is ignored here by design.
 %
-% Coexistence is IMPOSED, as in the standard method (simulatePairwiseInteractions):
+% Coexistence is imposed, as in the standard method (simulatePairwiseInteractions):
 % each member's biomass has a floor of 0.001 in the joint model. No fixed
 % abundance ratio (e.g. 10:1) is used. Biomass cannot be passed between members
 % through the lumen, and the merged model is checked for csense size and open
@@ -373,7 +373,7 @@ parfor p = 1:nPairs
 end
 
 Results = vertcat(WorkerResults{:});
-% [2026-12-11] Readable CSV: blank = not applicable / not computed (no NaN), numbers
+% Readable CSV: blank = not applicable / not computed (no NaN), numbers
 % with 15 significant digits, 0 = a real zero. Every column is explained in
 % Community_Results_ColumnGuide.csv. Plot1-7 read blanks as NaN, as before.
 ResultTable = cell2table(cellsToText(Results), 'VariableNames', headers);
@@ -477,7 +477,7 @@ end
 
 function model = open_member_exchanges(model)
     % Open a member's exchanges before joining (the diet is applied later on the
-    % community lumen). [FIX 2026-11-29] The biomass exchange only secretes.
+    % community lumen). The biomass exchange only secretes.
     ex = startsWith(model.rxns, 'EX_');
     model.lb(ex) = -1000;
     model.ub(ex) = 1000;
@@ -512,11 +512,11 @@ function commModel = apply_member_supplements(commModel, MS1, MS2)
 end
 
 function [m1, m2] = strip_noncore_fields(m1, m2)
-    % [FIX 2026-12-03] coupling constraints are OFF by design, so the coupling fields
-    % (C, d, dsense, ctrs, ...) are removed from both members before joining.
-    % Some models carry them, and mergeTwoModels/createMultipleSpeciesModel then
-    % returned a community with C but no d ("Reference to non-existent field 'd'").
-    % Coupling, if wanted later, is added after joining (coupleRxnList2Rxn).
+    % Coupling constraints are not used by design, so the coupling fields (C, d,
+    % dsense, ctrs, ...) are removed from both members before joining. Otherwise
+    % mergeTwoModels/createMultipleSpeciesModel returns a community with C but no d
+    % ("Reference to non-existent field 'd'") for models that carry them.
+    % Coupling, if required, can be added after joining (coupleRxnList2Rxn).
     coreFields = {'rxns','mets','S','lb','ub','c','b','csense','description'};
     allF = union(fieldnames(m1), fieldnames(m2));
     for k = 1:numel(allF)
@@ -557,7 +557,7 @@ function [status, nRxns, totalG, m1Pair, m2Pair, m1Alone, m2Alone, m1Min, m1Max,
         solDiag = optimizeCbModel(diagModel, 'max');
         if ~isempty(solDiag) && solDiag.stat == 1 && solDiag.f >= 2 * S_.lowGrowthFloor - 1e-9
             status = 'INFEASIBLE_AT_FLOOR_LOW_GROWTH';
-            % [2026-12-03] keep the growths of this low-growth optimum (floor 1e-6),
+            % Keep the growths of this low-growth optimum (floor 1e-6),
             % so the pair can be classed as Low-growth rescue instead of No coexistence
             totalG = solDiag.f;
             m1Pair = solDiag.x(bioIdx1);

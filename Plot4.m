@@ -1,8 +1,7 @@
-% Plot4.m - 52x52 interaction heatmap: WT (upper) vs one MRM arm (lower)
-% (fixed 2026-11-29) Category order now matches classifyInteraction, pairs that
-% could not be classified are white instead of "Neutral", clim -> caxis (R2019b).
-% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
-% Ambiguous (FVA) and No coexistence classes.
+% PLOT4  52x52 interaction heatmap: WT (upper triangle) vs one MRM arm (lower).
+% Category order follows classifyInteraction; pairs that could not be classified
+% are white. Uses caxis (R2019b). Only pairs classifiable in every arm are shown
+% (matchedPairs).
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;

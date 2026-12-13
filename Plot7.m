@@ -1,11 +1,10 @@
-% Plot7_fixed.m - Jaccard similarity (WT reaction sets) vs interaction type
-% (fixed 2026-11-29) Neutral and Competition were swapped in classifyMeta; models
-% are loaded by finding the struct with .rxns (not the first field); uses
-% M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
+% PLOT7  Jaccard similarity of WT reaction sets versus interaction type.
+% Models are loaded by finding the struct with .rxns (not the first field); uses
+% M1_Pair/M1_Alone and respects RUN_CUT05.
 % Meta classes: Positive = Mutualism, Commensalism, Obligate rescue;
 %               Negative = Amensalism, Parasitism, Competition; Neutral = Neutralism.
-% 2026-12-03: matched pairs only; Ambiguous and No coexistence pairs are left out
-% of the three meta classes (printed counts).
+% Matched pairs only; Ambiguous, No coexistence and Low-growth rescue pairs are
+% excluded from the three meta classes (their counts are printed).
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;
@@ -90,7 +89,7 @@ function metaType = classifyMeta(type)
     elseif ismember(type, [4, 5, 6])
         metaType = 2;        % negative
     elseif type == 3
-        metaType = 3;        % neutral (3)
+        metaType = 3;        % neutral
     else
         metaType = NaN;      % 8 Ambiguous, 9 No coexistence, 10 Low-growth rescue: not in a meta class
     end
@@ -111,7 +110,7 @@ function rx = getRxns(name, base_dir, cache)
     end
     if isempty(m), error('No COBRA model found in %s.mat', name); end
     rx = strtrim(cellstr(m.rxns));
-    cache(name) = rx; %#ok<NASGU>  containers.Map is a handle object
+    cache(name) = rx; %#ok<NASGU> containers.Map is a handle object
 end
 
 function drawScaledPie(x, y, counts, colors, total, maxTotal, maxRadius)

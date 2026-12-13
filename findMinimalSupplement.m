@@ -1,14 +1,13 @@
 function [addedRxns, addedLbs, errMsg, info] = findMinimalSupplement(model, minGrowth, opts)
 % FINDMINIMALSUPPLEMENT  Wild-type rescue with COBRApy's minimal_medium.
-% Compatible with MATLAB R2019b. (2026-12-11: replaces the MATLAB/Gurobi MILP
-% find_minimal_supplement that was a local function in Minimal_Reactomes.m.)
+% Compatible with MATLAB R2019b.
 %
 % MATLAB R2019b can only load Python 2.7/3.6/3.7 in-process (pyenv), and
 % COBRApy 0.32 / gurobipy 13 need Python >= 3.10, so this function runs
 % cobrapy_minimal_supplement.py (same folder) as a separate Python process:
 %   model (diet already applied) -> temp .mat -> Python/COBRApy -> temp .json
 %
-% Rescue rules (unchanged):
+% Rescue rules:
 %   - target growth min(minGrowth, 95% of the maximum with all candidates open)
 %   - candidates: every EX_ reaction except oxygen and the biomass exchange
 %     (oxygen stays closed; biomass is never a nutrient, its secretion stays open)
@@ -91,8 +90,8 @@ try
 
     lb = model.lb(:);
     ub = model.ub(:);
-    lb(bioMask & exMask) = 0;      % biomass: never a nutrient ...
-    ub(bioMask & exMask) = 1000;   % ... but secretion stays open
+    lb(bioMask & exMask) = 0;      % biomass is never a nutrient,
+    ub(bioMask & exMask) = 1000;   % but its secretion stays open
 
     drug = false(numel(rx), 1);
     cIdx = find(cand);

@@ -238,7 +238,7 @@ else
     end
 end
 
-% 2026-12-03: also accept a usable stat 3 incumbent (time limit / not proven optimal).
+% Local modification: also accept a usable stat 3 incumbent (time limit / not proven optimal).
 % For 'max' it is below the true optimum and for 'min' above it, so the FVA
 % constraint is only looser: ranges get wider and fewer reactions are removed.
 if tempSolution.stat == 3 && isfield(tempSolution, 'obj') && ~isempty(tempSolution.obj) ...
@@ -673,7 +673,7 @@ if isempty(sol)
     elseif LPsolution.stat == 1
         Flux = getObjectiveFlux(LPsolution, LPproblem);
     elseif LPsolution.stat == 3 && isfield(LPsolution, 'full') && ~isempty(LPsolution.full) && all(isfinite(LPsolution.full))
-        % [FIX 2026-11-29] stat 3 = solver stopped early (e.g. MILP time limit) but has a
+        % Local modification: stat 3 = solver stopped early (e.g. MILP time limit) but has a
         % feasible incumbent. Use it instead of aborting the whole FVA; the value is a
         % feasible bound (it may be slightly inside the true min/max).
         warning('fluxVariability:Stat3', 'Solver returned stat 3 (non-optimal incumbent) for reaction %d; using the incumbent flux.', find(LPproblem.c ~= 0, 1));
@@ -806,7 +806,7 @@ function flux = getObjectiveFlux(LPsolution,LPproblem)
 % min indicates, whether the minimum or maximum is requested, the
 % upper/lower bounds are used, if the value is exceeding them
 
-    % [FIX 2026-11-29] use the first objective entry only (robust if c has more than one
+    % Local modification: use the first objective entry only (robust if c has more than one
     % non-zero) and keep the original clipping to [lb, ub] to remove tolerance noise.
     Index = find(LPproblem.c ~= 0, 1);
     flux = LPsolution.full(Index);

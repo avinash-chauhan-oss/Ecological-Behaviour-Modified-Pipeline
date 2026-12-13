@@ -1,6 +1,6 @@
 function C = readableSummary(T)
 % READABLESUMMARY  Turns a Minimal_Reactomes summary table into text for the CSV,
-% with one convention for every column (2026-12-11):
+% with one convention for every column:
 %   - blank cell = not applicable / not computed:
 %       * any NaN
 %       * every column of an arm that was not run (status SKIPPED, NOT_RUN,

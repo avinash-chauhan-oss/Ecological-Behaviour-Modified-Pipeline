@@ -1,5 +1,5 @@
-% VALIDATE_PRERUN  Checks to run BEFORE the full Minimal_Reactomes / Pairwise rerun.
-% Compatible with MATLAB R2019b. Fails loudly (error at the end) if any check fails.
+% VALIDATE_PRERUN  Checks to run before a full Minimal_Reactomes / Pairwise_Community run.
+% Compatible with MATLAB R2019b. Raises an error at the end if any check fails.
 %
 % Checks
 %   1. Diet mapping rate per model per diet (and no lower-case name collisions)
@@ -10,7 +10,7 @@
 %   6. Merge preservation: organism 1 alone in the joint model == its monoculture
 %      growth (relative tolerance 1e-6), and the same for organism 2
 %   7. Status accounting in the output CSVs, if they already exist
-%   8. COBRApy rescue (2026-12-11): Python, cobra and gurobipy found, gurobipy
+%   8. COBRApy rescue: Python, cobra and gurobipy found, gurobipy
 %      matches Gurobi 13 and the full licence is used (self-test), then every
 %      model/diet that cannot grow on the plain diet is rescued with
 %      findMinimalSupplement and grows with the supplement
@@ -94,7 +94,7 @@ fprintf('Diet mapping written to Validate_DietMapping.csv (median rate %.1f%%)\n
 %% Checks 3-6 on pairs
 fprintf('\n== Checks 3-6: merged communities ==\n');
 Pairs = nchoosek(1:nModels, 2);
-% Models that carry coupling-constraint fields (C/d/dsense/ctrs); these broke joining before
+% Models that carry coupling-constraint fields (C/d/dsense/ctrs); joining them is tested explicitly
 hasCpl = find(cellfun(@(m) any(isfield(m, {'C', 'd', 'dsense', 'ctrs'})), models));
 fprintf('Models with coupling fields (removed before joining): %d', numel(hasCpl));
 if ~isempty(hasCpl), fprintf(' -> %s', strjoin(strrep(model_names(hasCpl), '.mat', ''), ', ')); end
@@ -155,7 +155,7 @@ parfor p = 1:nP
                 end
                 s = optimizeCbModel(t, 'max');
                 g = 0; if s.stat == 1, g = s.f; end
-                if isnan(ref)   % [2026-12-03] a NaN comparison is always false, so it never failed
+                if isnan(ref)   % explicit test: a comparison with NaN is always false
                     msgs{end+1} = sprintf('%s org%d: monoculture growth is NaN', dietLabels{d}, org);
                 elseif abs(g - ref) > REL_TOL * max(abs(ref), 1e-6)
                     msgs{end+1} = sprintf('%s org%d: joint %.6g vs mono %.6g', dietLabels{d}, org, g, ref);
@@ -280,7 +280,7 @@ function model = load_cobra_model(path)
 end
 
 function [comm, b1, b2] = join_pair(m1, m2)
-    % Same joining steps as Pairwise_Community_fixed.m
+    % Same joining steps as Pairwise_Community.m
     ms = {m1, m2}; bio = cell(2, 1);
     for k = 1:2
         m = ms{k};
@@ -305,7 +305,7 @@ function [comm, b1, b2] = join_pair(m1, m2)
 end
 
 function comm = close_biomass_transfer(comm)
-    % Same rule as Pairwise_Community_fixed.m
+    % Same rule as Pairwise_Community.m
     bioIEX = find(~cellfun(@isempty, regexp(comm.rxns, '^model[12]_IEX_', 'once')) & ...
         contains(lower(comm.rxns), 'biomass'));
     for r = bioIEX(:)'

@@ -1,4 +1,4 @@
-% MINIMAL_REACTOMES (fixed 2026-11-29, updated 2026-12-03, 2026-12-11)
+% MINIMAL_REACTOMES  Builds the minimal reactome models (MRMs) of the AGORA2 models.
 % Compatible with MATLAB R2019b. MATLAB + COBRA Toolbox + Gurobi; the wild-type
 % rescue (step 2) calls COBRApy's minimal_medium in Python (see findMinimalSupplement.m
 % and cobrapy_minimal_supplement.py; set-up in README.md).
@@ -8,9 +8,9 @@
 %   2) If WTGrowth < 1e-6, find a minimal supplement with COBRApy's
 %      minimal_medium (MILP: fewest extra exchange uptakes beyond the diet that
 %      restore growth; oxygen stays closed, biomass exchange keeps secretion
-%      open; drug compounds only if nothing else works). Apply the supplement ONLY while building
-%      the MRM; save plain WTGrowth (0), SupplementedGrowth, and the list of
-%      added nutrients separately (Pairwise can re-apply it, see
+%      open; drug compounds only if nothing else works). The supplement is
+%      applied only while building the MRM; plain WTGrowth (0), SupplementedGrowth
+%      and the list of added nutrients are saved separately (Pairwise can re-apply it, see
 %      APPLY_SUPPLEMENT_IN_PAIR there).
 %   3) Run MinReact arms at Cutoff = 1.0:
 %        - cut1  : Strict arm (ATPM-only eliList).
@@ -19,22 +19,20 @@
 %   4) Confirm every protected exchange & transport reaction survives in ext.
 %   5) On failure or unreducible model, save [] (never save full WT model).
 %
-% 2026-12-03:
+% Notes:
 %   - pFBALocal reaction classes are computed once for cut1 and reused for ext
 %     (same model, same cutoff; eliList is applied after the classification).
 %   - LooplessFallback_<arm> columns record whether pFBALocal had to rerun a
 %     loopless FVA as plain FVA (LP growth needed an energy-generating cycle).
 %   - Every viable minReact candidate is saved (Jall_<arm>, sparse logical) next
 %     to the minimum-size alternatives (Jmin_<arm>).
-%
-% 2026-12-11:
-%   - The rescue uses COBRApy's cobra.medium.minimal_medium (minimize_components)
-%     instead of the MATLAB/Gurobi MILP find_minimal_supplement. MATLAB R2019b
-%     cannot load the Python that COBRApy 0.32 needs, so findMinimalSupplement.m
-%     runs cobrapy_minimal_supplement.py as a separate process. A COBRApy set-up
-%     check runs before the models (Python, cobra, gurobipy version, licence).
-%   - Shared settings (models, diets, RUN_CUT05, thresholds, COBRApy options) come
-%     from pipelineSettings.m; diets are read by loadPipelineDiets.m.
+%   - The rescue uses COBRApy's cobra.medium.minimal_medium (minimize_components).
+%     MATLAB R2019b cannot load the Python version that COBRApy 0.32 requires, so
+%     findMinimalSupplement.m runs cobrapy_minimal_supplement.py as a separate
+%     process. A COBRApy set-up check (Python, cobra, gurobipy version, licence)
+%     runs before the models are processed.
+%   - Shared settings (models, diets, RUN_CUT05, thresholds, COBRApy options) are
+%     defined in pipelineSettings.m; diets are read by loadPipelineDiets.m.
 
 OverallTimer = tic;
 
@@ -103,7 +101,7 @@ summaryHeaders = { ...
     'MRM_cut05_Growth','MRM_cut05_Rxns','Status_cut05' ...
 };
 nBaseCols = numel(summaryHeaders);
-% [FIX 2026-11-29] extra columns: diet mapping, NGAM used, internal reaction counts
+% Additional columns: diet mapping, NGAM reaction used, internal reaction counts
 extraHeaders = {'DietEntries', 'DietMapped', 'DietMapRate', 'NGAM_Rxn', ...
     'WT_InternalRxns', 'MRM_cut1_InternalRxns', 'MRM_ext_InternalRxns', 'MRM_cut05_InternalRxns', ...
     'Jmin_cut1_nAlt', 'Jmin_ext_nAlt', 'Jmin_cut05_nAlt', ...
@@ -160,7 +158,7 @@ parfor m = 1:nModels
 
     WTRxns = numel(model.rxns);
 
-    % Compute protected reaction lists ONCE per model (invariant across diets)
+    % Compute protected reaction lists once per model (invariant across diets)
     % MRM-strict (cut1/cut05): the ATP maintenance reaction, chosen in priority order
     atp_candidates = {'ATPM', 'DM_atp_c_', 'rxn00062', 'NGAM', 'ATPM_c', 'maintenance'};
     found_atpm = intersect(atp_candidates, model.rxns, 'stable');
@@ -228,7 +226,7 @@ parfor m = 1:nModels
             end
 
             if rescueOK
-                % Apply supplement ONLY to buildModel for MRM construction
+                % Apply the supplement only to buildModel for MRM construction
                 for ai = 1:numel(addedRxns)
                     rIdx = find(strcmp(buildModel.rxns, addedRxns{ai}), 1);
                     if ~isempty(rIdx)
@@ -300,11 +298,11 @@ parfor m = 1:nModels
             end
         end
 
-        % 5. Tag supplemented arms. [FIX 2026-11-29] The old step re-applied the plain
-        % diet to the saved MRMs, but Pairwise_Community opens every EX_ reaction and
-        % applies the diet on the community lumen [u], so that step had no effect.
-        % The saved MRMs now keep their build bounds; the supplement is stored in
-        % addedNutrients / addedNutrientLbs for Pairwise (APPLY_SUPPLEMENT_IN_PAIR).
+        % 5. Tag supplemented arms. The saved MRMs keep their build bounds:
+        % Pairwise_Community opens every EX_ reaction and applies the diet on the
+        % community lumen [u], so re-applying the plain diet here would have no effect.
+        % The supplement is stored in addedNutrients / addedNutrientLbs for
+        % Pairwise_Community (APPLY_SUPPLEMENT_IN_PAIR).
         if wasSupplemented
             pass_states = {'PASS', 'SuboptimalMRM'};
             if ismember(mrm_cut1_status, pass_states),  mrm_cut1_status  = ['Supplemented_' mrm_cut1_status];  end
@@ -312,7 +310,7 @@ parfor m = 1:nModels
             if ismember(mrm_cut05_status, pass_states), mrm_cut05_status = ['Supplemented_' mrm_cut05_status]; end
         end
 
-        % Save struct (failed/unreducible arms are strictly []; {cell} is unwrapped to scalar field by MATLAB struct())
+        % Save struct (failed or unreducible arms are []; struct() unwraps {cell} into a scalar field)
         saveStruct = struct( ...
             'minimalModel_cut1',     mrm_cut1_model, ...
             'minimalModel_ext',      mrm_ext_model, ...
@@ -371,13 +369,13 @@ fprintf('ALL MODELS COMPLETED\nTotal Time : %.2f minutes\n', Elapsed/60);
 
 if ~isempty(MasterResults)
     ResultTable = cell2table(MasterResults, 'VariableNames', summaryHeaders);
-    % [2026-12-11] Readable CSV: blank = not applicable, yes/no flags, 0 = real zero;
+    % Readable CSV: blank = not applicable, yes/no flags, 0 = real zero;
     % every column is explained in minReactModels_ColumnGuide.csv
     writetable(readableSummary(ResultTable), fullfile(output_dir, 'minReactModels_Summary.csv'));
     writeColumnGuide(fullfile(output_dir, 'minReactModels_ColumnGuide.csv'));
 
     % Wide summary: one row per model, every long column repeated per condition as
-    % <HF|WES|UNC>_<long column name> (2026-12-11: same names as the long file)
+    % <HF|WES|UNC>_<long column name> (same names as in the long file)
     models = unique(ResultTable.Model, 'stable');
     WideTable = table(models(:), 'VariableNames', {'Model'});
     longCols = setdiff(ResultTable.Properties.VariableNames, {'Model', 'Diet'}, 'stable');
@@ -422,7 +420,7 @@ function [minimalModel, MRMgrowth, MRMRxns, status, Jmin, mrInfo] = get_minimal_
     viab = S_.viabilityTol;
     Jmin         = [];
     mrInfo       = empty_mr_info();
-    % Strictly empty/NaN defaults: NEVER return the unreduced WT model on failure
+    % Empty / NaN defaults: the unreduced WT model is never returned on failure
     minimalModel = [];
     MRMgrowth    = NaN;
     MRMRxns      = NaN;
@@ -518,7 +516,7 @@ function check_minreact_solver_override()
     catch ME
         warning('Could not read minReact.m for the pre-flight check: %s (%s)', ME.message, ME.identifier);
     end
-    % [FIX 2026-11-29] The MinReact folder ships old COBRA 2 copies of sparseLP and
+    % The MinReact folder ships old COBRA 2 copies of sparseLP and
     % fastFVA in subfolders. If they are on the path they shadow the COBRA Toolbox 3
     % versions. Add only the MinReact root folder (addpath, not genpath).
     mrDir = fileparts(mrPath);
@@ -531,9 +529,6 @@ function check_minreact_solver_override()
         end
     end
 end
-
-% find_minimal_supplement / is_drug_exchange moved to findMinimalSupplement.m
-% (2026-12-11, COBRApy minimal_medium rescue).
 
 function [isExch, isTransp] = classify_interface_rxns(model)
 % Exchange = starts with EX_; transporter = any metabolite in the extracellular

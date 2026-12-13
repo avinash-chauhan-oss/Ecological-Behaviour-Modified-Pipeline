@@ -1,7 +1,7 @@
 function writeColumnGuide(outFile)
 % WRITECOLUMNGUIDE  Writes minReactModels_ColumnGuide.csv: what every column of
 % minReactModels_Summary.csv and minReactModels_WideSummary.csv means.
-% Called by Minimal_Reactomes.m next to the summary files (2026-12-11).
+% Called by Minimal_Reactomes.m; the guide is written next to the summary files.
 %
 % Conventions used in both summary files (see readableSummary.m):
 %   blank = not applicable / not computed; yes/no = flag; 0 = a real zero.

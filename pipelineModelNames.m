@@ -1,6 +1,5 @@
 function model_names = pipelineModelNames()
-% PIPELINEMODELNAMES The explicit list of the 52 AGORA2 models used by the pipeline
-% (2026-12-03). Same list as in Minimal_Reactomes.m / Pairwise_Community.m.
+% PIPELINEMODELNAMES  Explicit list of the 52 AGORA2 models used by the pipeline.
 model_names = {
     'Acidaminococcus_fermentans_DSM_20731.mat'; 'Akkermansia_muciniphila_ATCC_BAA_835.mat';
     'Alistipes_finegoldii_DSM_17242.mat'; 'Alistipes_putredinis_DSM_17216.mat'; 'Alistipes_shahii_WAL_8301.mat';

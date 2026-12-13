@@ -1,6 +1,6 @@
 function S = pipelineSettings()
-% PIPELINESETTINGS  Every setting shared by more than one script, defined once
-% (2026-12-11). Change a value here, not in the scripts.
+% PIPELINESETTINGS  Settings shared by more than one script, defined in one place.
+% Change values here rather than in the individual scripts.
 %
 % Used by Minimal_Reactomes, Pairwise_Community, Validate_PreRun,
 % Analysis_MRM_Repertoire, Plot1-7 and the helper functions.

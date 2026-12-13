@@ -1,6 +1,6 @@
 function C = cellsToText(C)
-% CELLSTOTEXT  Cell array -> text for writetable, with the pipeline's CSV convention
-% (2026-12-11): NaN or empty -> blank, numbers with 15 significant digits, logical ->
+% CELLSTOTEXT  Cell array -> text for writetable, following the pipeline's CSV
+% convention: NaN or empty -> blank, numbers with 15 significant digits, logical ->
 % yes/no, text unchanged. readtable reads the blanks back as NaN.
 for k = 1:numel(C)
     x = C{k};

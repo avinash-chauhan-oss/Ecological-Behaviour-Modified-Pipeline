@@ -1,6 +1,6 @@
 function DietTables = loadPipelineDiets(dietDir, S)
-% LOADPIPELINEDIETS  Reads the diet files named in pipelineSettings (2026-12-11; this
-% code was repeated in Minimal_Reactomes, Pairwise_Community and Validate_PreRun).
+% LOADPIPELINEDIETS  Reads the diet files named in pipelineSettings (shared by
+% Minimal_Reactomes, Pairwise_Community and Validate_PreRun).
 % Returns one entry per condition: struct with .rxns (EX_*(e) IDs) and .lbs, or []
 % for Unconstrained. Lumen IDs EX_*[u] become EX_*(e); applyDiet maps them back to
 % [u] for pair models.

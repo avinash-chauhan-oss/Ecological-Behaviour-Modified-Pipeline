@@ -23,30 +23,32 @@ function [Jmin, minReactNo, info] = minReact(model, GrowthRateCutoff, tol, eliLi
 %    minReactNo        number of reactions in each minimal reactome (NaN if none)
 %    info              struct: RxnClasses (reuse for another eliList), LooplessFallback
 %                      (true if pFBALocal fell back to plain FVA), JnzAll / JnzRxns
-%                      (EVERY viable candidate and its size, not only the smallest)
+%                      (every viable candidate and its size, not only the smallest)
 %
-% CHANGES 2026-11-29 (see review doc):
-%  - No changeCobraSolver / changeCobraSolverParams / warning('off') here: the
-%    pipeline sets Gurobi once, and global MILP params leaked into the whole session.
-%  - eliList reactions are now KEPT in every candidate (forced into Jnz) instead of
-%    requiring non-zero flux in a zero-norm solution. The old test rejected every
-%    candidate for the extended list (all EX_ + transport) and for ATPM with lb = 0.
+% MODIFICATIONS RELATIVE TO THE ORIGINAL MinReact (see CHANGES.md):
+%  - The solver and its parameters are not set here (no changeCobraSolver,
+%    changeCobraSolverParams or warning('off')); the pipeline selects Gurobi once,
+%    so no global MILP parameters persist in the session.
+%  - eliList reactions are kept in every candidate (forced into Jnz) rather than
+%    required to carry non-zero flux in a zero-norm solution; that requirement
+%    rejected every candidate for the extended list (all EX_ and transport
+%    reactions) and for ATPM with lb = 0.
 %  - Growth acceptance uses a relative tolerance (same rule as get_minimal_reactome);
-%    biomass lb is set to cutoff*WT*(1-1e-6) so cutoff 1.0 is not numerically infeasible.
-%  - The base (no knock-out) candidate goes through the same checks as the others.
-%  - MLE reactions are closed again, as in the published algorithm (eliList excluded).
-%  - Default eliList includes DM_atp_c_ (AGORA2 name) and uses a stable order.
-%
-% CHANGES 2026-12-03:
-%  - Optional RxnClasses input (reuse pFBALocal between arms with the same cutoff).
-%  - Third output 'info': RxnClasses, LooplessFallback flag, and all viable
+%    the biomass lb is set to cutoff*WT*(1-1e-6) so that a cutoff of 1.0 remains
+%    numerically feasible.
+%  - The base candidate (no knock-out) undergoes the same checks as the others.
+%  - MLE reactions are closed, as in the published algorithm (eliList excluded).
+%  - The default eliList includes DM_atp_c_ (AGORA2 name) and has a stable order.
+%  - Optional RxnClasses input, so that pFBALocal results can be reused between arms
+%    with the same cutoff.
+%  - Third output 'info': RxnClasses, LooplessFallback flag and all viable
 %    candidates (JnzAll, JnzRxns), so alternatives larger than the minimum are kept.
-%  - Guard after closing blocked/zero-flux/MLE reactions: if growth is lost, the MLE
-%    reactions that growth needs are reopened (info.ReopenedRxns). Low-growth models
-%    (Blautia wexlerae, Coprococcus catus, Lactobacillus mucosae on High_Fiber) lost
-%    growth because a needed reaction carried less than tol at the optimum.
-%  - Repair of each candidate: if the reduced network fails, the fewest reactions with
-%    flux below tol (largest first) are added back before the candidate is rejected.
+%  - Guard after closing blocked, zero-flux and MLE reactions: if growth is lost, the
+%    MLE reactions required for growth are reopened (info.ReopenedRxns). This occurs
+%    in low-growth models (e.g. Coprococcus catus on High_Fiber), where a required
+%    reaction carries less than tol at the optimum.
+%  - Candidate repair: if a reduced network fails, the fewest reactions with flux
+%    below tol (largest first) are added back before the candidate is rejected.
 
 REL_TOL = 1e-4;   % relative growth tolerance, must match get_minimal_reactome
 ABS_TOL = 1e-7;   % absolute growth tolerance, must match get_minimal_reactome
@@ -124,7 +126,7 @@ modelClosed = modelNew;
 modelClosed.lb(RxnsToRemove) = 0;
 modelClosed.ub(RxnsToRemove) = 0;
 
-% [2026-12-03] Guard: at low growth an essential reaction can carry less flux than tol
+% Guard: at low growth an essential reaction can carry less flux than tol
 % at the optimum (e.g. sink_PGPm1[c] in Coprococcus catus at 0.016 1/h), so FVA calls
 % it MLE and closing it kills growth. If that happens, reopen the MLE reactions, then
 % close them again one by one, keeping closed only those whose closure keeps growth.
@@ -135,7 +137,7 @@ if ~grows_enough(modelClosed, bioIdx, acceptGrowth)
     modelTry.lb(mleClosed) = model.lb(mleClosed);
     modelTry.ub(mleClosed) = model.ub(mleClosed);
     if ~grows_enough(modelTry, bioIdx, acceptGrowth)
-        % last resort: close nothing (zero-norm step below still removes reactions)
+        % Last resort: close nothing (the zero-norm step below still removes reactions)
         modelTry = modelNew;
         mleClosed = RxnsToRemove;
     end
@@ -186,7 +188,7 @@ for k = 0:numel(pFBAOpt_Rxns)
     modelMod.lb(bioIdx) = 0;          % test growth freely, then compare with the target
     solnModNew = optimizeCbModel(modelMod, 'max', 'one');
 
-    % [2026-12-03] Repair: reactions with flux below tol (but not zero) can still be
+    % Repair: reactions with flux below tol (but not zero) can still be
     % needed at low growth. Add them back, largest flux first, as few as needed.
     if ~(isfield(solnModNew, 'f') && ~isempty(solnModNew.f) && solnModNew.stat == 1 ...
             && solnModNew.f >= acceptGrowth)

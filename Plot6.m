@@ -1,8 +1,6 @@
-% Plot6.m - Phylum-pair interaction composition   (fixed 2026-11-29)
-% Colours now follow the classifyInteraction order (they were shifted before), adds
-% Obligate rescue, uses M1_Pair/M1_Alone, respects RUN_CUT05, skips unclassified pairs.
-% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
-% Ambiguous (FVA) and No coexistence classes.
+% PLOT6  Interaction composition per phylum pair.
+% Colours follow the classifyInteraction order; uses M1_Pair/M1_Alone and respects
+% RUN_CUT05. Only pairs classifiable in every arm are counted (matchedPairs).
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;

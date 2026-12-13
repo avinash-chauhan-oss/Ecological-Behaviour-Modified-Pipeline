@@ -1,6 +1,6 @@
 function [model, mapInfo] = applyDiet(model, dietTable, compartment, dietName)
 % APPLYDIET Enforces dietary exchange constraints on a metabolic model.
-% Compatible with MATLAB R2019b. (fixed 2026-11-29)
+% Compatible with MATLAB R2019b.
 %
 % INPUTS:
 %   model       - COBRA model structure.
@@ -15,15 +15,15 @@ function [model, mapInfo] = applyDiet(model, dietTable, compartment, dietName)
 %                 unmapped (cell of diet reactions not found), nPositiveLbs,
 %                 o2Closed (true if every O2 exchange is closed).
 %
-% CHANGES 2026-11-29:
-%  - Unconstrained: biomass exchange blocks uptake only (lb = 0, ub = 1000). Closing its
-%    ub too forced growth to 0, so every model was WT_Extinction in that condition.
-%  - Oxygen exchange is closed in EVERY condition (also when a diet lists it), and this
-%    is checked after the bounds are set.
-%  - Errors if lower-casing exchange names creates collisions (ismember would silently
-%    take the first match).
+% NOTES:
+%  - Unconstrained: the biomass exchange blocks uptake only (lb = 0, ub = 1000);
+%    closing its ub as well would force growth to 0 in that condition.
+%  - The oxygen exchange is closed in every condition (also when a diet lists it),
+%    and this is verified after the bounds are set.
+%  - An error is raised if lower-casing exchange names creates collisions (ismember
+%    would silently take the first match).
 %  - Diet values are applied as uptake (lb = -abs(value)); positive values are counted.
-%  - Returns the diet mapping rate so callers can log it.
+%  - The diet mapping rate is returned so that callers can log it.
 
 if nargin < 3 || isempty(compartment)
     compartment = '(e)';
@@ -56,7 +56,7 @@ o2Idx    = exIdx & ~cellfun(@isempty, regexpi(rxnsCell, '^EX_o2(\(|\[|_|$)'));
 bioExIdx = exIdx & (contains(lower(rxnsCell), 'biomass') | ...
     ~cellfun(@isempty, regexpi(rxnsCell, '^EX_bio[0-9]+(\(|\[|_|$)')));
 
-% Lower-case collision check on the exchanges we match against
+% Lower-case collision check on the exchanges used for matching
 cleanModel = regexprep(lower(rxnsCell), '\s+', '');
 exClean = cleanModel(exIdx);
 if numel(unique(exClean)) < numel(exClean)

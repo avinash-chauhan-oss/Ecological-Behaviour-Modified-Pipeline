@@ -1,4 +1,6 @@
 function type = classifyInteraction(a1, a2, th)
+% CLASSIFYINTERACTION  Interaction class (1-6, see interactionCategories) from the
+% alpha values a1, a2 of the two members and the threshold th.
     function c = getCat(a, t)
         if a > t
             c = 1;

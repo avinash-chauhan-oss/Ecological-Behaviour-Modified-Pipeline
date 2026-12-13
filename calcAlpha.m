@@ -1,6 +1,6 @@
 function alpha = calcAlpha(gc, gm)
     S = pipelineSettings();
-    viab = S.viabilityTol;   % 1e-6
+    viab = S.viabilityTol;   % viability threshold
     if isnan(gm) || gm < viab
         if isnan(gc) || gc < viab
             alpha = 0.0;

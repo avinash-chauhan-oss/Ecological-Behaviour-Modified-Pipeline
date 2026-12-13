@@ -1,9 +1,10 @@
-% Diagnose_MinReactEmpty.m
-% Why did MinReact find no minimal reactome for Blautia wexlerae, Coprococcus catus and
-% Lactobacillus mucosae on High_Fiber (status MINREACT_EMPTY), although the WT grows?
-% Repeats minReact's steps for each model and reports where growth is lost.
-% Run from C:\Users\Avinash Chauhan\agora_2_models after the usual setup
-% (initCobraToolbox, changeCobraSolver gurobi, addpath MinReact). About 10-30 min.
+% DIAGNOSE_MINREACTEMPTY  Diagnoses models for which MinReact returns no minimal
+% reactome although the wild type grows (status MINREACT_EMPTY): Blautia wexlerae,
+% Coprococcus catus and Lactobacillus mucosae on High_Fiber.
+% Repeats the steps of minReact for each model and reports the step at which growth
+% is lost. The script changes to runDir (the model folder, set below); run it after
+% initCobraToolbox, changeCobraSolver('gurobi') and addpath of the MinReact folder.
+% Runtime: approximately 10-30 min.
 
 runDir = 'C:\Users\Avinash Chauhan\agora_2_models';
 cd(runDir);
@@ -61,7 +62,7 @@ for mi = 1:numel(models)
             say('3. [%s] after closing %-13s growth %.6g  (need >= %.6g)%s\n', lmName, names{c}, g, accept, ...
                 local_flag(g < accept));
             if g < accept
-                % Which reactions in this class does growth need? Reopen one at a time.
+                % Identify the reactions of this class that growth requires (reopened one at a time)
                 need = {};
                 for r = idx(:)'
                     t = mc; t.lb(r) = m0.lb(r); t.ub(r) = m0.ub(r);

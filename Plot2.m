@@ -1,6 +1,6 @@
-% Plot2.m - Growth alone vs growth in the pair   (fixed 2026-11-29)
+% PLOT2  Growth alone versus growth in the pair.
 % x = <arm>_Mk_Alone (same joined model, partner switched off), y = <arm>_Mk_Pair.
-% 2026-12-03: matched pairs only; No coexistence pairs have no pair growth and are not drawn.
+% Matched pairs only; No coexistence pairs have no pair growth and are not drawn.
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;

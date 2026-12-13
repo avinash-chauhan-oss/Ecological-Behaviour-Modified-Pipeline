@@ -18,18 +18,16 @@ function [type, a1, a2, ok, gc1, gc2, gm1, gm2] = pairInteractionType(T, row, ar
 % type (see interactionCategories): 1 Mutualism, 2 Commensalism, 3 Neutralism,
 %   4 Amensalism, 5 Parasitism, 6 Competition, 7 Obligate rescue,
 %   8 Ambiguous, 9 No coexistence, 10 Low-growth rescue
-%   10 = [2026-12-03] status INFEASIBLE_AT_FLOOR_LOW_GROWTH: the pair cannot hold both
-%        members at 0.001 but both grow at >= 1e-6 (in the first run every such pair had
-%        a member that cannot grow alone). Pair growths are from that low-growth optimum.
+%   10 = status INFEASIBLE_AT_FLOOR_LOW_GROWTH: the pair cannot hold both members at
+%        0.001 but both grow at >= 1e-6. Pair growths are from that low-growth optimum.
 %   7 = at least one member cannot grow alone but grows in the pair (calcAlpha
 %       would otherwise give exactly 1.0 there and hide this case)
-%   8 = [2026-12-03] the class is not the same across the FVA range of the split
+%   8 = the class is not the same across the FVA range of the split
 %       (flowchart 4: "FVA at the optimum confirms the split is unique"). The class
 %       is computed at the reported split and at the two extreme splits
 %       (M1_Max, M2_Min) and (M1_Min, M2_Max); if they differ, the pair is Ambiguous.
-%   9 = [2026-12-03] the members cannot coexist at the imposed 0.001 floor. These
-%       were counted as gc = 0 before, which turned non-growers into Neutralism /
-%       Amensalism artefacts.
+%   9 = the members cannot coexist at the imposed 0.001 floor. Treating these as
+%       gc = 0 would misclassify non-growers as Neutralism / Amensalism.
 
 if nargin < 5 || isempty(th)
     S = pipelineSettings();

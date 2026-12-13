@@ -10,7 +10,7 @@ Usage
     python cobrapy_minimal_supplement.py INPUT.mat OUTPUT.json
     python cobrapy_minimal_supplement.py --selftest [gurobi|glpk|highs] [expected_gurobi_major]
 
-What it does (same rescue rules as before, now with cobra.medium.minimal_medium)
+Procedure
     1. Builds a cobra.Model from the diet-applied MATLAB model (S, lb, ub, c,
        rxns, mets). Reaction and metabolite IDs are kept exactly as in MATLAB,
        e.g. EX_glc_D(e) and glc_D[e]; the compartment is read from the [x] suffix.
@@ -149,8 +149,8 @@ def run_rescue(inp):
     cand_ids = [rxns[j] for j in range(n) if cand[j]]
     not_seen = [r for r in cand_ids if r not in cobra_ex]
     if not_seen:
-        # COBRApy would not count these in minimal_medium, so they would be free.
-        # Keep them closed beyond the diet and say so.
+        # minimal_medium would not count these, so extra uptake would be free.
+        # They are therefore not offered beyond the diet, and a message is printed.
         print(f"[cobrapy] {len(not_seen)} candidate EX_ reactions are not exchanges for "
               f"COBRApy and are not offered: {', '.join(not_seen[:5])}", flush=True)
     cand_ids = [r for r in cand_ids if r in cobra_ex]
@@ -198,7 +198,7 @@ def run_rescue(inp):
     # Step 2: COBRApy minimal_medium (MILP, fewest components), drugs only if needed.
     # minimal_medium returns None when the MILP is infeasible, hits the time limit,
     # or when its re-solve differs numerically from the first solve; in that last
-    # case one retry with a looser tolerance (1e-7) usually works.
+    # case one retry with a looser tolerance (1e-7) is made.
     medium = None
     for allow_drugs in (False, True):
         if allow_drugs and not (drug_ids & set(cand_ids)):
@@ -226,7 +226,7 @@ def run_rescue(inp):
         res["message"] = "minimal_medium needs nothing beyond the diet (plain-diet growth is above the target)"
         return res
 
-    # Only candidate exchanges can carry extra uptake; anything else would be a bug
+    # Only candidate exchanges may carry extra uptake; any other exchange indicates an error
     extra = {rid: float(v) for rid, v in medium.items() if v > res["tolUsed"]}
     bad = [rid for rid in extra if rid not in cand_ids]
     if bad:
@@ -270,7 +270,7 @@ def selftest(solver="gurobi", expected_major=None):
         info["gurobipy"] = ".".join(str(v) for v in ver)
         if expected_major is not None and ver[0] != int(expected_major):
             raise RuntimeError(f"gurobipy {info['gurobipy']} does not match Gurobi {expected_major}.x used by MATLAB")
-    # 2,500 reactions in a chain + binaries: more than the 2,000-variable pip licence allows
+    # 2,500 chained reactions plus binaries exceed the 2,000-variable limit of the pip licence
     m = cobra.Model("selftest")
     a = [cobra.Metabolite(f"m{i}[c]", compartment="c") for i in range(2501)]
     ex = cobra.Reaction("EX_m0(e)")

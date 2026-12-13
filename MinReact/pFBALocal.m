@@ -17,20 +17,18 @@ function [RxnClasses] = pFBALocal(model, varargin)
 %    LooplessFallback  true if any loopless FVA was infeasible and was rerun as plain FVA
 %    FallbackSteps     names of the steps that fell back (cell array)
 %
-% CHANGES 2026-11-29:
-%  - Blocked reactions are found with all exchanges opened (original MinReact
-%    behaviour), so "blocked" means blocked in any medium. The zero-flux FVA then
-%    uses the real diet.
-%  - Loop method is a parameter; default stays LLC-NS.
+% MODIFICATIONS RELATIVE TO THE ORIGINAL MinReact (see CHANGES.md):
+%  - Blocked reactions are identified with all exchanges open (original MinReact
+%    behaviour), so "blocked" means blocked in any medium. The zero-flux FVA uses
+%    the actual diet.
+%  - The loop method is a parameter (default LLC-NS).
 %  - netFlux is fixed with a relative tolerance.
-%  - Option parsing cleaned up; works when the model has no rxnGeneMat.
-%
-% CHANGES 2026-12-03:
+%  - Option parsing works when the model has no rxnGeneMat.
 %  - Step 4: the MLE FVA runs before biomass is fixed (fluxVariability at 100%
 %    already holds biomass at its own optimum, as in RamanLab's "fix, then FVA"),
 %    and biomass is then fixed with a relative tolerance for step 5.
-%  - Step 5: the FVA MINIMISES netFlux (it maximised it before, which let
-%    ELE reactions carry ~netTol of slack flux and be counted as pFBA-optimal).
+%  - Step 5: the FVA minimises netFlux; maximising it would allow ELE reactions to
+%    carry ~netTol of slack flux and be counted as pFBA-optimal.
 %  - Step 5 uses plain FVA. The fluxMeasure row touches every reaction, so the
 %    loopless preprocessing (findMinNull) would treat all exchanges as internal.
 %    At the minimum-flux optimum no loop can carry flux, so plain FVA is exact.

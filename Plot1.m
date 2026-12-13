@@ -1,8 +1,7 @@
-% Plot1.m - Interaction types stacked bar (counts)   (fixed 2026-11-29)
+% PLOT1  Stacked bar chart of interaction-type counts per arm and diet.
 % Uses <arm>_M1_Pair / _M1_Alone from the community CSV (same joined model and lumen
-% diet), respects RUN_CUT05, skips pairs whose arm failed, and adds Obligate rescue.
-% 2026-12-03: counts only pairs classifiable in every arm (matchedPairs), adds the
-% Ambiguous (FVA) and No coexistence classes.
+% diet) and respects RUN_CUT05. Only pairs classifiable in every arm are counted
+% (matchedPairs); the classes are those of interactionCategories.m.
 
 S_PIPE    = pipelineSettings();    % shared settings (RUN_CUT05, diets, threshold, file names)
 RUN_CUT05 = S_PIPE.runCut05;
