@@ -104,4 +104,7 @@ The scripts find Python in this order: `S.rescue.python` in `pipelineSettings.m`
 GitHub: [@avinash-chauhan-oss](https://github.com/avinash-chauhan-oss)
 
 ## License
-MIT, see [LICENSE](LICENSE).
+The scripts written for this project are under the MIT licence, see [LICENSE](LICENSE). Two parts are modified versions of other people's code and stay under their original licences:
+
+- `cobratoolbox_patch/fluxVariability.m` is from the [COBRA Toolbox](https://github.com/opencobra/cobratoolbox).
+- `MinReact/` is from [RamanLab/MinReact](https://github.com/RamanLab/MinReact) (Sambamoorthy and Raman, 2020).
